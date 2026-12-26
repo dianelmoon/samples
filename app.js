@@ -71,25 +71,35 @@ function card(x) {
 <div class="panel"><div class="row"><span class="tag bpm">${tagA(x, a)}</span><span class="tag g key"${keyName(a) ? '' : ' hidden'}>${keyName(a)}</span><span class="r time">0:00 / ${fmt(x.len)}</span></div><div class="wave${a?.w ? '' : ' wait'}">${Array.from({ length: 50 }, (_, i) => `<i style="--n:${i};--h:${a?.w ? Math.max(.08, a.w[i] / 100) : .1}"></i>`).join('')}</div></div>
 <div class="acts"><button class="act like${on ? ' on' : ''}" data-act="like">${ic('heart')}<span>${t(on ? 'saved' : 'save')}</span></button><button class="act" data-act="open" data-arg="clip">${ic('cut')}<span>${t('clip')}</span></button><button class="act" data-act="open" data-arg="tempo">${ic('metro')}<span>${t('tempo')}</span></button></div>`;
 }
-function layout(enter) {
-  for (const [i, e] of els) if (Math.abs(i - Q.i) > 1 || i > Q.list.length) { e.remove(); els.delete(i); }
-  for (const i of [Q.i - 1, Q.i, Q.i + 1]) {
+// карточки двигаем напрямую, без CSS-переменных на ленте: иначе браузер пересчитывает стили всего содержимого
+let FH = 0, slideEnd = 0, lateT = 0;
+const place = (e, i, dy) => { e.style.transform = `translate3d(0,calc(${(i - Q.i) * 100}% + ${dy}px),0)`; e.style.opacity = i === Q.i && dy ? Math.max(.25, 1 - Math.abs(dy) / (FH || 800) * 1.4).toFixed(3) : ''; };
+function drag(dy) { for (const [i, e] of els) place(e, i, dy); }
+function layout() {
+  // пока карточка едет, соседние не строим и не удаляем: этим займёмся сразу после
+  const left = slideEnd - performance.now(), moving = left > 0 && els.has(Q.i), fresh = [];
+  if (!moving) slideEnd = 0;
+  if (!moving) for (const [i, e] of els) if (Math.abs(i - Q.i) > 1 || i > Q.list.length) { e.remove(); els.delete(i); }
+  for (const i of [Q.i, Q.i + 1, Q.i - 1]) {
     if (i < 0 || i > Q.list.length) continue;
     const x = Q.list[i], k = (x ? x.id : 'state-' + Q.state) + S.lang; let e = els.get(i);
-    if (!e || e.dataset.k !== k) { const n = document.createElement('article'); n.dataset.k = k; n.className = 'card' + (x ? '' : ' state') + (i === Q.i && e ? ' now' : ''); n.innerHTML = x ? card(x) : stateCard(); n.style.setProperty('--o', i - Q.i + (enter && i === Q.i ? enter : 0)); e ? e.replaceWith(n) : feed.append(n); e = n; els.set(i, n); fitDeck(); void n.offsetWidth; }
-    e.style.setProperty('--o', i - Q.i); e.inert = i !== Q.i;
+    if ((!e || e.dataset.k !== k) && !(moving && i !== Q.i)) { const n = document.createElement('article'); n.dataset.k = k; n.className = 'card' + (x ? '' : ' state') + (i === Q.i && e ? ' now' : ''); n.innerHTML = x ? card(x) : stateCard(); place(n, i, 0); e ? e.replaceWith(n) : feed.append(n); e = n; els.set(i, n); fresh.push(n); }
+    if (e) { e.classList.toggle('here', i === Q.i); e.inert = i !== Q.i; }
   }
-  drag(0); head(); lastTick = -1; lastBar = -1; UI.play(); frame(true);
+  if (fresh.length) fitDeck(fresh);
+  clearTimeout(lateT); if (moving) lateT = setTimeout(layout, left + 40);
+  drag(g?.on ? g.dy || 0 : 0); head(); lastTick = -1; lastBar = -1; UI.play(); frame(true);
 }
-function fitDeck() {
-  for (const e of els.values()) {
+function fitDeck(list = els.values()) {
+  const out = [];
+  for (const e of list) {
     const c = getComputedStyle(e); let h = e.clientHeight - parseFloat(c.paddingTop) - parseFloat(c.paddingBottom); if (h <= 0) continue;
-    if (e.classList.contains('state')) { e.style.setProperty('--k', clamp((h - 220) / 260, .5, 1).toFixed(3)); continue; }
+    if (e.classList.contains('state')) { out.push([e, clamp((h - 220) / 260, .5, 1)]); continue; }
     for (const q of e.children) if (!q.classList.contains('fit')) { const m = getComputedStyle(q); h -= q.offsetHeight + parseFloat(m.marginTop) + parseFloat(m.marginBottom); }
-    e.style.setProperty('--k', clamp((h - 8) / 260, .35, 1.12).toFixed(3));
+    out.push([e, clamp((h - 8) / 260, .35, 1.12)]);
   }
+  for (const [e, k] of out) e.style.setProperty('--k', k.toFixed(3));
 }
-function drag(dy) { feed.style.setProperty('--dy', dy + 'px'); const H = feed.clientHeight || 1; els.get(Q.i)?.style.setProperty('--op', dy ? Math.max(.25, 1 - Math.abs(dy) / H * 1.4) : 1); }
 function descr() {
   if (Q.crate) return Q.crate;
   const f = S.f, s = SRC[S.src], g = GENRES.find(g => g[0] === f.g), p = [];
@@ -102,7 +112,8 @@ function descr() {
 }
 const gtext = () => gcount() + ' ' + t('g_of') + ' ' + S.goal.n;
 const ring = (n, all) => n >= all ? '<svg class="rg ok" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9"/><path d="m6.200 10.300 2.500 2.500 5-5.300"/></svg>' : `<svg class="rg" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.500"/>${n ? `<circle class="p" cx="10" cy="10" r="7.500" pathLength="100" stroke-dasharray="${(n / all * 100).toFixed(1)} 100"/>` : ''}</svg>`;
-function head() { $('#ftop').innerHTML = rb('sliders', 'filters', t('filters'), filtered() || measured()) + (S.goal.feed ? `<button class="pill gp" data-act="tab" data-arg="goal" aria-label="${esc(t('g_t') + ': ' + gtext())}">${ring(gcount(), S.goal.n)}<span>${esc(Q.crate || gtext())}</span></button>` : `<div class="pill">${esc(descr())}</div>`) + (cur() ? rb('share', 'share', S.lang === 'ru' ? 'Поделиться' : 'Share') : '<i class="rb gap"></i>'); }
+let headWas = '';
+function head() { const h = rb('sliders', 'filters', t('filters'), filtered() || measured()) + (S.goal.feed ? `<button class="pill gp" data-act="tab" data-arg="goal" aria-label="${esc(t('g_t') + ': ' + gtext())}">${ring(gcount(), S.goal.n)}<span>${esc(Q.crate || gtext())}</span></button>` : `<div class="pill">${esc(descr())}</div>`) + (cur() ? rb('share', 'share', S.lang === 'ru' ? 'Поделиться' : 'Share') : '<i class="rb gap"></i>'); if (h !== headWas) $('#ftop').innerHTML = headWas = h; }
 function begin(play = S.seen) {
   const x = cur(); waiting = !x;
   if (!x) { P.ctl?.abort(); P.loop = null; au().pause(); P.on = false; layout(); fill(); return; }
@@ -114,11 +125,11 @@ function shift(d) {
   const n = Q.i + d;
   if (n < 0 || n > Q.list.length || (d > 0 && !cur())) return false;
   if (n === Q.list.length && Q.crate) { Q.crate = null; Q.token++; Q.state = 'loading'; }
-  Q.i = n; begin(true); navigator.vibrate?.(8); return true;
+  Q.i = n; slideEnd = performance.now() + 540; begin(true); navigator.vibrate?.(8); return true;
 }
 function jump(x) { const c = cur(); if (c?.id !== x.id) { Q.list.splice(c ? Q.i + 1 : Q.i, 0, x); if (c) Q.i++; } closeAll(); els.forEach(e => e.remove()); els.clear(); begin(true); }
 
-let lastTick = -1, lastBar = -1, raf = 0;
+let lastTick = -1, lastBar = -1, raf = 0, fc = {};
 function frame(force) {
   const a = au(), e = els.get(Q.i), x = cur();
   if (P.loop && a.currentTime >= P.loop.b) { if (P.loop.once) { toPause(); a.currentTime = P.loop.a; } else a.currentTime = P.loop.a; }
@@ -127,11 +138,12 @@ function frame(force) {
   if (spin) spin.playbackRate = rate;
   if (x && e && a.dataset.id === x.id && (!pg || force)) {
     const d = a.duration > 0 && isFinite(a.duration) ? a.duration : x.len, p = clamp(a.currentTime / d, 0, 1), n = Math.round(p * 72), b = Math.floor(p * 50);
-    if (n !== lastTick) { e.querySelectorAll('.ticks path').forEach((q, i) => { q.style.stroke = i < n ? ramp(i / Math.max(n, 1)) : ''; }); lastTick = n; }
-    const bars = e.querySelectorAll('.wave i');
+    if (fc.e !== e) fc = { e, ticks: [...e.querySelectorAll('.ticks path')], bars: [...e.querySelectorAll('.wave i')], tm: $('.time', e), arm: $('.arm .a', e) };
+    if (n !== lastTick) { fc.ticks.forEach((q, i) => { q.style.stroke = i < n ? ramp(i / Math.max(n, 1)) : ''; }); lastTick = n; }
+    const bars = fc.bars;
     if (b !== lastBar) { bars.forEach((q, i) => { q.classList.toggle('on', i < b || (i === b && p > 0)); q.style.transform = ''; q.style.transitionDelay = ''; }); lastBar = b; }
-    const s = fmt(a.currentTime) + ' / ' + fmt(d), tm = $('.time', e); if (tm.textContent !== s) tm.textContent = s;
-    e.querySelector('.deck').style.setProperty('--arm', P.on ? (p * 12).toFixed(2) + 'deg' : '-24deg');
+    const s = fmt(a.currentTime) + ' / ' + fmt(d), tm = fc.tm; if (tm.textContent !== s) tm.textContent = s;
+    const arm = P.on ? (p * 12).toFixed(1) : '-24'; if (fc.at !== arm) { fc.at = arm; fc.arm.style.transform = `rotate(${arm}deg)`; }
     if (P.env && P.on && bars[b]) { const l = P.env[Math.floor(a.currentTime * 50)] || 0; bars[b].style.transitionDelay = '0s'; bars[b].style.transform = `scaleY(${clamp(.15 + l * 1.1, .1, 1).toFixed(2)})`; }
   }
   if (pg) hooks[pg.n]?.();
@@ -177,7 +189,7 @@ function celebrate() {
 /* ---------- жесты ленты ---------- */
 let g = null, justDragged = false;
 feed.addEventListener('pointerdown', e => {
-  if (e.button || g) return; const w = e.target.closest('.wave');
+  if (e.button || g) return; const w = e.target.closest('.wave'); FH = feed.clientHeight; if (slideEnd) { slideEnd = 0; layout(); }
   g = { id: e.pointerId, x: e.clientX, y: e.clientY, at: performance.now(), w, on: false };
   if (w) { feed.setPointerCapture(e.pointerId); seek(e); }
 });
@@ -186,7 +198,7 @@ feed.addEventListener('pointermove', e => {
   if (!g || e.pointerId !== g.id) return; if (g.w) return seek(e);
   let dy = e.clientY - g.y;
   if (!g.on && Math.abs(dy) > 7) { g.on = true; feed.classList.add('drag'); try { feed.setPointerCapture(e.pointerId); } catch {} }
-  if (g.on) { if ((dy > 0 && Q.i <= 0) || (dy < 0 && !cur())) dy *= .22; g.dy = dy; drag(dy); }
+  if (g.on) { if ((dy > 0 && Q.i <= 0) || (dy < 0 && !cur())) dy *= .22; g.dy = dy; if (!g.raf) { const q = g; q.raf = requestAnimationFrame(() => { q.raf = 0; if (g === q) drag(q.dy); }); } }
 });
 function up(e) {
   if (!g || e.pointerId !== g.id) return; const q = g; g = null; if (!q.on) return;
@@ -494,7 +506,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.ma
   page.addEventListener('pointerup', end); page.addEventListener('pointercancel', end); page.addEventListener('click', e => { const b = e.target.closest('.slide'); if (b && e.detail === 0) go(b); }); }
 
 /* ---------- запуск ---------- */
-addEventListener('resize', () => { fitDeck(); });
+addEventListener('resize', () => { FH = feed.clientHeight; fitDeck(); });
 let dayWas = dkey(gday());
 const newDay = () => { const k = dkey(gday()); if (k === dayWas) return; dayWas = k; head(); if (pg?.n === 'goal' || pg?.n === 'progress') refresh(); };
 setInterval(newDay, 30000); document.addEventListener('visibilitychange', newDay);

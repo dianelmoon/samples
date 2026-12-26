@@ -96,5 +96,16 @@ function analyse(x, sr, bars = 50) {
   const k = key(y, sr / 2);
   return { env, w: w.map(v => Math.round(v / wm * 100)), bpm: tempo(y, sr / 2), k: k.k, m: k.m };
 }
+// кусок записи в WAV
+function wav(ch, sr) {
+  const n = ch.length, len = ch[0].length, skip = Math.min(len >> 1, Math.floor(sr * .06)), L = len - skip, v = new DataView(new ArrayBuffer(44 + L * n * 2)), w = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  w(0, 'RIFF'); v.setUint32(4, 36 + L * n * 2, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, n, true); v.setUint32(24, sr, true); v.setUint32(28, sr * n * 2, true); v.setUint16(32, n * 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, L * n * 2, true);
+  const pcm = new Int16Array(v.buffer, 44), fade = Math.floor(sr * .03);
+  for (let c = 0; c < n; c++) { const d = ch[c]; for (let i = 0; i < L; i++) pcm[i * n + c] = Math.max(-1, Math.min(1, d[i + skip])) * Math.min(1, i / fade, (L - i) / fade) * 32767; }
+  return new Blob([v.buffer], { type: 'audio/wav' });
+}
 if (typeof module !== 'undefined') module.exports = { analyse };
-else onmessage = e => { const r = analyse(e.data.x, e.data.sr); r.id = e.data.id; postMessage(r, [r.env.buffer]); };
+else onmessage = e => {
+  const { ch, sr, id } = e.data; if (e.data.wav) return postMessage({ id, blob: wav(ch, sr) });
+  const x = ch[0], b = ch[1]; if (b) for (let i = 0; i < x.length; i++) x[i] = (x[i] + b[i]) / 2;
+  const r = analyse(x, sr); r.id = e.data.id; postMessage(r, [r.env.buffer]); };

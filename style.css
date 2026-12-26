@@ -28,7 +28,7 @@ svg{display:block}
 /* лента */
 #feed{position:absolute;inset:0;touch-action:none;cursor:grab}
 #feed.drag{cursor:grabbing}
-.card{position:absolute;inset:0;padding:calc(var(--st) + 60px) 20px calc(var(--sb) + 86px);display:flex;flex-direction:column;align-items:center;transform:translate3d(0,calc(var(--o)*100% + var(--dy,0px)),0);opacity:var(--op,1);transition:transform .52s cubic-bezier(.2,.95,.25,1),opacity .4s}
+.card{position:absolute;inset:0;padding:calc(var(--st) + 60px) 20px calc(var(--sb) + 86px);display:flex;flex-direction:column;align-items:center;will-change:transform;transition:transform .52s cubic-bezier(.2,.95,.25,1),opacity .4s}
 .drag .card{transition:none}
 .fit{flex:none;width:318px;height:calc(260px*var(--k,1));margin:auto 0;position:relative}
 .fit .deck{position:absolute;left:0;top:50%;margin-top:-130px;transform:scale(var(--k,1))}
@@ -47,9 +47,9 @@ svg{display:block}
 .plat{left:4px;top:4px;width:252px;height:252px;border-radius:50%;background:var(--deck);box-shadow:0 18px 40px rgba(0,0,0,.1),inset 0 2px 2px var(--hi)}
 .ticks{left:0;top:0;fill:none;stroke-width:2.6;stroke-linecap:round;stroke:var(--off)}
 .ticks path{transition:stroke .3s}
-.load .ticks path{animation:tk 1.8s linear infinite;animation-delay:calc(var(--n)*25ms - 1.8s)}
+.here .load .ticks path{animation:tk 1.8s linear infinite;animation-delay:calc(var(--n)*25ms - 1.8s)}
 @keyframes tk{0%{stroke:var(--acc3)}35%,100%{stroke:var(--off)}}
-.arm{left:0;top:0;overflow:visible;filter:drop-shadow(0 5px 5px rgba(0,0,0,.16));pointer-events:none}
+.arm{will-change:transform;left:0;top:0;overflow:visible;filter:drop-shadow(0 5px 5px rgba(0,0,0,.16));pointer-events:none}
 .arm .a{transform-origin:293px 29px;transform:rotate(var(--arm,-24deg));transition:transform .75s cubic-bezier(.3,1.15,.4,1)}
 .base{left:270px;top:6px;width:46px;height:46px;border-radius:50%;background:linear-gradient(var(--baseHi),var(--baseLo));box-shadow:0 6px 14px rgba(0,0,0,.13),0 1px 2px rgba(0,0,0,.06),inset 0 1.5px 1px var(--hi)}
 .v{--s:46px;position:relative;width:var(--s);height:var(--s);border-radius:50%;flex:none;display:block;background:conic-gradient(from 100deg,transparent,var(--sh) 8%,transparent 17%,transparent 50%,var(--sh) 58%,transparent 67%),repeating-radial-gradient(circle,transparent 0 2.4px,var(--gr) 3px 3.4px,transparent 3.8px),linear-gradient(var(--vinylHi),var(--vinylLo) 70%);box-shadow:0 3px 8px rgba(0,0,0,.16)}
@@ -76,7 +76,7 @@ svg{display:block}
 .wave{display:flex;align-items:center;justify-content:space-between;height:54px;margin-top:14px;touch-action:none;cursor:pointer}
 .wave i{width:3px;height:100%;border-radius:2px;background:#fff;opacity:.28;transform:scaleY(var(--h,.1));transition:transform .6s var(--spring),opacity .2s;transition-delay:calc(var(--n)*8ms),0s}
 .wave i.on{opacity:1}
-.wave.wait i{animation:wt 1.4s ease-in-out infinite;animation-delay:calc(var(--n)*45ms - 2s)}
+.here .wave.wait i{animation:wt 1.4s ease-in-out infinite;animation-delay:calc(var(--n)*45ms - 2s)}
 @keyframes wt{50%{transform:scaleY(.28)}}
 .acts{display:flex;gap:8px;width:100%;margin-top:14px;flex:none}
 .act{flex:1;height:76px;border-radius:22px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;font-size:13px;font-weight:500;position:relative}

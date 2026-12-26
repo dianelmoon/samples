@@ -43,7 +43,7 @@ function pl(n, w) {
   return n + ' ' + f[a === 1 && b !== 11 ? 0 : a > 1 && a < 5 && (b < 12 || b > 14) ? 1 : 2];
 }
 let saveT;
-function save() { clearTimeout(saveT); saveT = setTimeout(saveNow, 150); }
+function save() { clearTimeout(saveT); saveT = setTimeout(saveNow, 700); }
 function saveNow() {
   clearTimeout(saveT);
   S.hist = S.hist.slice(0, 200);
@@ -51,7 +51,7 @@ function saveNow() {
   for (const o of [S.tracks, S.an]) for (const k in o) if (!keep.has(k)) delete o[k];
   try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { S.hist = S.hist.slice(0, 50); }
 }
-addEventListener('pagehide', saveNow);
+addEventListener('pagehide', saveNow); document.addEventListener('visibilitychange', () => { if (document.hidden) saveNow(); });
 
 /* ---------- поиск ---------- */
 const IA = 'https://archive.org/';
@@ -140,13 +140,9 @@ function sync(u) {
   for (let i = 0; i < Math.min(u.length - 4, 60000); i++) { const a = size(i), b = a && size(i + a); if (b && size(i + a + b)) return i; }
   return 0;
 }
-function wav(a) {
-  const n = a.numberOfChannels, sr = a.sampleRate, skip = Math.min(a.length >> 1, Math.floor(sr * .06)), L = a.length - skip, v = new DataView(new ArrayBuffer(44 + L * n * 2)), w = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
-  w(0, 'RIFF'); v.setUint32(4, 36 + L * n * 2, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, n, true); v.setUint32(24, sr, true); v.setUint32(28, sr * n * 2, true); v.setUint16(32, n * 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, L * n * 2, true);
-  const pcm = new Int16Array(v.buffer, 44), fade = Math.floor(sr * .03);
-  for (let c = 0; c < n; c++) { const d = a.getChannelData(c); for (let i = 0; i < L; i++) pcm[i * n + c] = clamp(d[i + skip], -1, 1) * Math.min(1, i / fade, (L - i) / fade) * 32767; }
-  return new Blob([v.buffer], { type: 'audio/wav' });
-}
+// копии каналов отдаём фоновому потоку: основной занят только листанием
+const chans = a => Array.from({ length: Math.min(2, a.numberOfChannels) }, (_, c) => a.getChannelData(c).slice());
+const wav = async a => (await ask({ wav: true, ch: chans(a), sr: a.sampleRate })).blob;
 function prep(x) {
   if (BL.has(x.id)) return Promise.resolve();
   return making[x.id] ??= (async () => {
@@ -157,7 +153,7 @@ function prep(x) {
       const a = await ctx.decodeAudioData(u.slice(i).buffer); if (a.duration < 5) throw new Error('short');
       x.len = a.duration - .06;
       for (const k of BL.keys()) { if (BL.size < 6) break; if (P.a.some(e => e.dataset.id === k)) continue; URL.revokeObjectURL(BL.get(k)); BL.delete(k); }
-      BL.set(x.id, URL.createObjectURL(wav(a)));
+      BL.set(x.id, URL.createObjectURL(await wav(a)));
     } finally { clearTimeout(to); delete making[x.id]; }
   })();
 }
@@ -175,18 +171,17 @@ const measured = () => S.f.b1 || S.f.k >= 0 || S.f.mode !== 'any';
 
 /* ---------- анализ ---------- */
 let worker, wid = 0; const waits = {};
-function work(x, sr) {
+function ask(m) {
   if (!worker) { worker = new Worker('worker.js'); worker.onmessage = e => { waits[e.data.id]?.(e.data); delete waits[e.data.id]; }; }
-  return new Promise(r => { const id = ++wid; waits[id] = r; worker.postMessage({ x, sr, id }, [x.buffer]); });
+  return new Promise(r => { const id = ++wid; waits[id] = r; worker.postMessage({ ...m, id }, m.ch.map(c => c.buffer)); });
 }
 async function analyse(url, signal, part) {
   const r = await fetch(url, { signal, headers: part ? { Range: 'bytes=0-' + part } : {} });
   if (!r.ok) throw new Error('http ' + r.status);
   const buf = await r.arrayBuffer(), ctx = new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(1, 1, 22050);
-  const a = await ctx.decodeAudioData(buf), n = a.numberOfChannels, x = new Float32Array(a.getChannelData(0));
-  if (n > 1) { const b = a.getChannelData(1); for (let i = 0; i < x.length; i++) x[i] = (x[i] + b[i]) / 2; }
+  const a = await ctx.decodeAudioData(buf);
   if (signal?.aborted) throw new DOMException('', 'AbortError');
-  return { ...await work(x, a.sampleRate), dur: a.duration };
+  return { ...await ask({ ch: chans(a), sr: a.sampleRate }), dur: a.duration };
 }
 
 /* ---------- очередь ленты ---------- */
@@ -236,7 +231,7 @@ async function fill() {
   const tk = Q.token; if (Q.busy === tk || Q.crate) return;
   Q.busy = tk;
   try {
-    while (tk === Q.token && Q.list.length - 1 - Q.i < 2) {
+    while (tk === Q.token && Q.list.length - 1 - Q.i < 3) {
       Q.state = 'loading';
       const x = await nextTrack(tk);
       if (tk !== Q.token) break;
@@ -299,7 +294,7 @@ function toPause() { P.on = false; au().pause(); UI.play(); }
 const toggle = () => P.pend ? void (P.want = !P.want) : P.on ? toPause() : toPlay();
 function preload() { const n = Q.list[Q.i + 1], o = P.a[1 - P.n]; if (n?.url && o.dataset.id !== n.id && !P.loop && srcOf(n)) { o.src = srcOf(n); o.dataset.id = n.id; } }
 P.a.forEach(a => {
-  a.addEventListener('playing', () => { if (a === au() && a.dataset.id && !a.muted) { P.fails = 0; P.on = true; UI.play(); setTimeout(() => a === au() && preload(), 1500); } });
+  a.addEventListener('playing', () => { if (a === au() && a.dataset.id && !a.muted) { P.fails = 0; P.on = true; UI.play(); setTimeout(() => a === au() && preload(), 500); } });
   a.addEventListener('ended', () => { if (a !== au() || !a.dataset.id) return; if (P.loop) { a.currentTime = P.loop.a; a.play(); } else if (S.autoplay && UI.next(true)) return; else { P.on = false; UI.play(); } });
   a.addEventListener('error', () => {
     if (a !== au() || !a.dataset.id) return;
