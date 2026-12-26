@@ -1,4 +1,4 @@
-const V = 'samples-v3', F = ['./', 'index.html', 'style.css', 'data.js', 'player.js', 'app.js', 'worker.js', 'manifest.webmanifest', 'icon.png'];
+const V = 'samples-v4', F = ['./', 'index.html', 'style.css', 'data.js', 'player.js', 'app.js', 'worker.js', 'manifest.webmanifest', 'icon.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(F.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n.startsWith('samples-') && n !== V).map(n => caches.delete(n)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {

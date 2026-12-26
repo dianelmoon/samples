@@ -155,17 +155,24 @@ const UI = {
     for (const q of [b, k]) { q.classList.remove('pop'); void q.offsetWidth; q.classList.add('pop'); }
     if (pg?.n === 'clip' || pg?.n === 'tempo') hooks[pg.n + 'Ready']?.();
   },
-  counted() {
-    head(); const q = $('.gp .rg'); q?.classList.add('pop'); if (pg?.n === 'goal' || pg?.n === 'progress') refresh();
-    const k = dkey(gday()); if (gcount() < S.goal.n || S.goal.done === k) return;
-    S.goal.done = k; save(); navigator.vibrate?.([12, 60, 18]);
-    if (pg || g || !S.goal.feed || sheet.classList.contains('on')) return UI.toast(t('g_done'));
-    openSheet(`<svg class="gok" width="64" height="64" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="28" pathLength="100"/><path d="m21 33 8 8 15-17" pathLength="100"/></svg><h2>${gtext()}</h2><p>${t('g_sheet')}</p><button class="btn" data-act="close">${t('g_keep')}</button><button class="btn c" data-act="gsee">${t('g_see')}</button>`); sheet.dataset.k = 'goal';
+  counted(d) {
+    head(); if (d > 0) $('.gp .rg')?.classList.add('pop'); if (pg?.n === 'goal' || pg?.n === 'progress') refresh();
+    if (d > 0 && gcount() >= S.goal.n && S.goal.done !== dkey(gday())) { party = true; setTimeout(celebrate, 700); }
   },
   next: () => shift(1), prev: () => shift(-1),
   fail() { Q.list.length = Math.max(0, Q.i); Q.crate = null; Q.token++; Q.state = 'offline'; waiting = true; layout(); },
   toast(s) { const e = $('#toast'); e.textContent = s; e.classList.add('on'); clearTimeout(this.tt); this.tt = setTimeout(() => e.classList.remove('on'), 1900); }
 };
+
+// поздравление ждёт, пока закроется шторка выбора подборки
+let party = false;
+function celebrate() {
+  if (!party || sheet.classList.contains('on')) return; party = false;
+  const k = dkey(gday()); if (gcount() < S.goal.n || S.goal.done === k) return;
+  S.goal.done = k; save(); navigator.vibrate?.([12, 60, 18]);
+  if (pg || g || !S.goal.feed) { setTimeout(() => UI.toast(t('g_done')), 900); return; }
+  openSheet(`<svg class="gok" width="64" height="64" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="28" pathLength="100"/><path d="m21 33 8 8 15-17" pathLength="100"/></svg><h2>${gtext()}</h2><p>${t('g_sheet')}</p><button class="btn" data-act="close">${t('g_keep')}</button><button class="btn c" data-act="gsee">${t('g_see')}</button>`); sheet.dataset.k = 'goal';
+}
 
 /* ---------- жесты ленты ---------- */
 let g = null, justDragged = false;
@@ -221,7 +228,6 @@ function ago(at) { const m = Math.floor((Date.now() - at) / 6e4); return m < 1 ?
 let D = null; // черновик фильтров
 let E = null; // черновик цели
 const fill_ = (k, n) => t(k).replace('{n}', n);
-const about = n => { const m = n * 3; if (m < 60) return pl(m, 'mn'); const h = Math.round(m / 30) / 2; return Number.isInteger(h) ? pl(h, 'hr') : S.lang === 'ru' ? String(h).replace('.', ',') + ' часа' : h + ' hours'; };
 function goalDial(n, all) {
   const L = 616, w = Math.min(12, L / all * .3), gp = (w / 2 + Math.min(2.5, L / all * .12)) / L, P_ = a => (118 + 98 * Math.sin(2 * Math.PI * a)).toFixed(2) + ' ' + (118 - 98 * Math.cos(2 * Math.PI * a)).toFixed(2);
   return `<div class="gd"><svg viewBox="0 0 236 236" aria-hidden="true" stroke-width="${w.toFixed(1)}">${Array.from({ length: all }, (_, i) => { const a = i / all + gp, b = (i + 1) / all - gp; return `<path style="--n:${(i * 15 / all).toFixed(1)}${i < n ? ';stroke:' + ramp(i / Math.max(1, all - 1)) : ''}"${i < n ? ' class="on"' : ''} d="M${P_(a)}A98 98 0 ${b - a > .5 ? 1 : 0} 1 ${P_(b)}"/>`; }).join('')}</svg><strong${n > 99 ? ' class="s"' : ''}>${n}</strong><small>${t('g_of')} ${all}</small></div>`;
@@ -231,7 +237,7 @@ function weekPanel() {
   const now = gday(), mon = plus(now, -((now.getDay() + 6) % 7)), l = DAYS().map((s, i) => { const d = plus(mon, i); return { s, v: S.days[dkey(d)]?.[0] || 0, ok: met(d), now: dkey(d) === dkey(now) }; }), mx = Math.max(S.goal.n * 1.15, ...l.map(d => d.v));
   return `<button class="panel wk" data-act="open" data-arg="progress"><span class="row"><span class="tag">${t('g_week')}</span><span class="r">${l.filter(d => d.ok).length} ${t('g_days')}</span></span><span class="wb" style="--g:${(S.goal.n / mx).toFixed(3)}">${l.map((d, i) => `<i style="--n:${i};--h:${d.v ? Math.max(.08, d.v / mx).toFixed(3) : .06}" class="${d.ok ? 'ok' : d.now ? 'now' : d.v ? 'sm' : ''}"></i>`).join('')}</span><span class="wl">${l.map(d => `<b class="${d.now ? 'now' : ''}">${d.s}</b>`).join('')}</span></button>`;
 }
-const secT = n => S.lang === 'ru' ? pl(n, 'sc').replace('секунда', 'секунду') : pl(n, 'sc'), hourT = n => String(n).padStart(2, '0') + ':00';
+const hourT = n => String(n).padStart(2, '0') + ':00';
 const yr = i => SRC[S.src].y0 + i * SRC[S.src].step;
 const hist = (hs, on) => `<div class="hist">${hs.map((h, i) => `<i style="--n:${i};--h:${h}" class="${on(i) ? 'on' : ''}"></i>`).join('')}</div>`;
 const cr = id => S.crates.find(c => c.id === id);
@@ -257,7 +263,7 @@ const R = {
   },
   goaledit() {
     E ||= { ...S.goal };
-    return top_(backB(), t('g_edit'), rb('reset', 'greset', t('resetall'))) + `<div class="len">${rb('minus', 'gminus', '−')}<div class="hd">${t('g_min')}<strong class="${E.n > 9 ? 'm' : ''}" id="gn">${pl(E.n, 'track')}</strong><small>${fill_('g_about', about(E.n))}</small></div>${rb('plus', 'gplus', '+')}</div><div class="opts">${[5, 10, 15, 30].map(v => `<button class="opt${E.n === v ? ' on' : ''}" data-act="gset" data-arg="${v}">${v}<small>${t('g_' + v)}</small></button>`).join('')}</div><div class="list">${kv(t('g_sec'), secT(E.sec), 'gpick', 'sec')}${kv(t('g_start'), hourT(E.start), 'gpick', 'start')}${sw(t('g_feed'), 'gfeed', E.feed)}</div>` + slide(t('g_save'), 'gsave');
+    return top_(backB(), t('g_edit'), rb('reset', 'greset', t('resetall'))) + `<div class="len">${rb('minus', 'gminus', '−')}<div class="hd">${t('g_min')}<strong class="${E.n > 9 ? 'm' : ''}" id="gn">${pl(E.n, 'track')}</strong><small>${t('g_about')}</small></div>${rb('plus', 'gplus', '+')}</div><div class="opts">${[5, 10, 15, 30].map(v => `<button class="opt${E.n === v ? ' on' : ''}" data-act="gset" data-arg="${v}">${v}<small>${t('g_' + v)}</small></button>`).join('')}</div><div class="list">${kv(t('g_start'), hourT(E.start), 'gpick', 'start')}${sw(t('g_feed'), 'gfeed', E.feed)}</div>` + slide(t('g_save'), 'gsave');
   },
   progress() {
     const now = gday(), o = pg.m || 0, first = new Date(now.getFullYear(), now.getMonth() + o, 1, 12), y = first.getFullYear(), m = first.getMonth(), len = new Date(y, m + 1, 0).getDate(), pad = (first.getDay() + 6) % 7, key = d => dkey(new Date(y, m, d, 12));
@@ -398,7 +404,7 @@ async function find(net) {
 /* ---------- шторки ---------- */
 let sheetRe = null;
 function openSheet(html) { sheet.innerHTML = html; sheet.hidden = false; void sheet.offsetWidth; sheet.classList.add('on'); scrim.classList.add('on'); }
-function closeSheet() { if (!S.seen && sheet.dataset.k === 'intro') return; sheet.classList.remove('on'); scrim.classList.remove('on'); sheetRe = null; setTimeout(() => { if (!sheet.classList.contains('on')) sheet.hidden = true; }, 420); }
+function closeSheet() { if (!S.seen && sheet.dataset.k === 'intro') return; sheet.classList.remove('on'); scrim.classList.remove('on'); sheetRe = null; if (party) setTimeout(celebrate, 480); setTimeout(() => { if (!sheet.classList.contains('on')) sheet.hidden = true; }, 420); }
 scrim.onclick = closeSheet;
 { let s = null; sheet.addEventListener('pointerdown', e => { if (sheet.scrollTop <= 0) s = { y: e.clientY, id: e.pointerId }; }); sheet.addEventListener('pointermove', e => { if (!s) return; const d = e.clientY - s.y; if (d > 8) { sheet.classList.add('d'); sheet.style.setProperty('--dy', d + 'px'); s.d = d; } }); const f = e => { if (!s) return; const d = s.d || 0; s = null; sheet.classList.remove('d'); sheet.style.setProperty('--dy', '0px'); if (d > 80 && e.type === 'pointerup') closeSheet(); }; for (const n of ['pointerup', 'pointercancel']) addEventListener(n, f); }
 const item = (i, a, b, act = '', arg = '') => `<${act ? 'button' : 'div'} class="tr" data-act="${act}" data-arg="${arg}">${ic(i)}<div><p>${esc(a)}</p>${b ? `<small>${esc(b)}</small>` : ''}</div></${act ? 'button' : 'div'}>`;
@@ -411,6 +417,7 @@ function quickSave(id) {
   const c = cr(S.lastC) || S.crates[0]; if (!c.t.includes(id)) c.t.unshift(id); S.lastC = c.id; save(); return c;
 }
 function heartUI(id) {
+  const d = countLike(id); if (d) UI.counted(d);
   const on = !!inCrates(id).length;
   for (const [i, e] of els) if (Q.list[i]?.id === id) { const b = $('.like', e); b.classList.toggle('on', on); $('span', b).textContent = t(on ? 'saved' : 'save'); }
 }
@@ -428,9 +435,9 @@ const A = {
   gsee() { closeSheet(); A.tab('goal'); },
   gnum(n) { E.n = clamp(n, 1, 100); refresh(); bump('#gn'); }, gset: a => A.gnum(+a), gminus: () => A.gnum(E.n > 20 ? Math.ceil(E.n / 5) * 5 - 5 : E.n - 1), gplus: () => A.gnum(E.n >= 20 ? Math.floor(E.n / 5) * 5 + 5 : E.n + 1),
   greset() { Object.assign(E, GOAL0); refresh(); bump('#gn'); }, gfeed() { E.feed = !E.feed; flip('gfeed', E.feed); },
-  gpick(k) { openSheet(`<h2>${t('g_' + k)}</h2>${(k === 'sec' ? [5, 10, 20, 30, 60] : [0, 3, 4, 5, 6]).map(v => `<button class="kv" data-act="gval" data-arg="${k}-${v}"><span style="color:var(--ink)">${k === 'sec' ? secT(v) : hourT(v)}</span>${ra(E[k] === v)}</button>`).join('')}`); sheet.dataset.k = 'gpick'; },
+  gpick(k) { openSheet(`<h2>${t('g_' + k)}</h2>${[0, 3, 4, 5, 6].map(v => `<button class="kv" data-act="gval" data-arg="${k}-${v}"><span style="color:var(--ink)">${hourT(v)}</span>${ra(E[k] === v)}</button>`).join('')}`); sheet.dataset.k = 'gpick'; },
   gval(a) { const [k, v] = a.split('-'); E[k] = +v; closeSheet(); refresh(); },
-  gsave() { S.goal = { ...S.goal, n: E.n, sec: E.sec, start: E.start, feed: E.feed }; const k = dkey(gday()), v = S.days[k]; if (v) v[1] = E.n; S.goal.done = gcount() >= E.n ? k : ''; E = null; save(); head(); A.back(); UI.toast(t('g_saved')); },
+  gsave() { S.goal = { ...S.goal, n: E.n, start: E.start, feed: E.feed }; const k = dkey(gday()), v = S.days[k]; if (v) v[1] = E.n; S.goal.done = gcount() >= E.n ? k : ''; E = null; save(); head(); A.back(); UI.toast(t('g_saved')); },
   gmon(a) { pg.m = Math.min(0, (pg.m || 0) + +a); refresh(); },
   filters() { D = { ...S.f, st: [...S.f.st] }; open_('filters'); },
   gen(a, b) { if (SRC[S.src].radio) { D.g = a; for (const q of b.parentNode.children) q.classList.toggle('on', q === b); return; } b.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }); },
