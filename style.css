@@ -159,6 +159,7 @@ svg{display:block}
 .notes{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px}
 .note{height:68px;border-radius:22px;font-weight:600;font-size:17px}
 .note.mt:not(.on){box-shadow:var(--soft),inset 0 0 0 2px var(--clip)}
+.notes.two{grid-template-columns:1fr 1fr}.two .note{font-size:16px;height:60px}
 .hint{font-size:14px;color:var(--muted);text-align:center;padding:14px 16px;line-height:19px;text-wrap:balance}
 .field{display:flex;align-items:center;gap:10px;height:50px;border-radius:25px;padding:0 16px;margin-bottom:14px;color:var(--muted)}
 .field input{flex:1;color:var(--ink);min-width:0;font-size:16px}.field input::placeholder{color:var(--muted)}

@@ -7,6 +7,8 @@ const IC = {
   more: '<path d="M6 12h.01M12 12h.01M18 12h.01" stroke-width="2.6"/>', reset: '<path d="M5 12a7 7 0 1 0 2.3-5.2L5 9M5 4.8V9h4.2"/>', chev: '<path d="m9.5 6.5 5.5 5.5-5.5 5.5"/>', check: '<path d="m5.5 12.5 4.3 4.2 8.7-9"/>',
   play: '<path d="M8.5 5.8v12.4L18.5 12z" fill="currentColor"/>', pause: '<path d="M9 6.5v11M15 6.5v11" stroke-width="3"/>', loop: '<path d="M5 11V9.5A2.5 2.5 0 0 1 7.5 7H19l-3-3M19 13v1.5a2.5 2.5 0 0 1-2.5 2.5H5l3 3"/>',
   up: '<path d="M12 19V5M6.5 10.5 12 5l5.5 5.5"/>', pen: '<path d="m5 19 .8-3.8L15.5 5.5l3 3L8.8 18.2z"/>', sort: '<path d="M5 7h14M5 12h9M5 17h5"/>', trash: '<path d="M5 7h14M9.5 7V4.8h5V7M7 7l.8 12h8.4L17 7"/>', x: '<path d="m7 7 10 10M17 7 7 17"/>',
+  folder: '<path d="M4 7h6l2 2h8v10H4z"/>', radio: '<rect x="4" y="9" width="16" height="10" rx="2"/><circle cx="9" cy="14" r="2.4"/><path d="M14.5 12.5h2.500M14.5 15.500h2.500M7 9l9-4.500"/>',
+  tape: '<rect x="3.500" y="6" width="17" height="12" rx="2.500"/><circle cx="8.500" cy="11.500" r="1.800"/><circle cx="15.500" cy="11.500" r="1.800"/><path d="M10.300 11.500h3.400M7.500 18l1.500-2.500h6l1.500 2.500"/>',
   gear: '<circle cx="12" cy="12" r="3"/><path d="M12 4v2.2M12 17.8V20M4 12h2.2M17.8 12H20M6.3 6.3l1.6 1.6M16.1 16.1l1.6 1.6M17.7 6.3l-1.6 1.6M7.9 16.1l-1.6 1.6"/>', link: '<path d="M8 16 17 7M10 7h7v7"/>'
 };
 const ic = (n, z = 22) => `<svg class="i" width="${z}" height="${z}" viewBox="0 0 24 24" aria-hidden="true">${IC[n]}</svg>`;
@@ -22,6 +24,7 @@ const step = (k, v, act) => `<div class="kv"><span>${esc(k)}</span><span class="
 const mini = (w, n = 14) => `<div class="mini">${Array.from({ length: n }, (_, i) => `<i style="--h:${Math.max(.1, (w?.[Math.floor(i * (w.length / n))] ?? 30) / 100)}"></i>`).join('')}</div>`;
 const fmt = (s, d) => { s = Math.max(0, s || 0); const m = Math.floor(s / 60), r = d ? (s - m * 60).toFixed(1).padStart(4, '0') : String(Math.floor(s - m * 60)).padStart(2, '0'); return m + ':' + (S.lang === 'ru' ? r.replace('.', ',') : r); };
 const keyName = a => a && a.k !== undefined && a.k >= 0 ? NOTES[a.k] + (a.m ? 'm' : '') : '';
+const tagA = (x, a) => a?.bpm ? a.bpm + ' BPM' : x.part ? t('p_' + x.part) : (a?.w ? '—' : '···') + ' BPM';
 const bpmOf = id => S.an[id]?.bpm || 0;
 const by = x => [x.artist || t('unknown'), x.year].filter(Boolean).join(', ');
 const inCrates = id => S.crates.filter(c => c.t.includes(id));
@@ -63,8 +66,8 @@ function stateCard() {
 }
 function card(x) {
   const a = S.an[x.id], on = inCrates(x.id).length;
-  return `<div class="fit" data-act="toggle" role="button" aria-label="Play / Pause">${deck(x)}</div><h1 class="${x.title.length > 34 ? 'long' : ''}">${esc(x.title)}</h1><p class="by">${esc([x.artist || t('unknown'), x.year].filter(Boolean).join(' · '))}</p>
-<div class="panel"><div class="row"><span class="tag bpm">${a?.bpm || '···'} BPM</span><span class="tag g key"${keyName(a) ? '' : ' hidden'}>${keyName(a)}</span><span class="r time">0:00 / ${fmt(x.len)}</span></div><div class="wave${a?.w ? '' : ' wait'}">${Array.from({ length: 50 }, (_, i) => `<i style="--n:${i};--h:${a?.w ? Math.max(.08, a.w[i] / 100) : .1}"></i>`).join('')}</div></div>
+  return `<div class="fit" data-act="toggle" role="button" aria-label="Play / Pause">${deck(x)}</div><h1 class="${x.title.length > 34 ? 'long' : ''}">${esc(x.title)}</h1><p class="by">${esc([x.artist || t(x.part ? 's_rd' : 'unknown'), x.year, x.off ? t('at') + ' ' + fmt(x.off) : ''].filter(Boolean).join(' · '))}</p>
+<div class="panel"><div class="row"><span class="tag bpm">${tagA(x, a)}</span><span class="tag g key"${keyName(a) ? '' : ' hidden'}>${keyName(a)}</span><span class="r time">0:00 / ${fmt(x.len)}</span></div><div class="wave${a?.w ? '' : ' wait'}">${Array.from({ length: 50 }, (_, i) => `<i style="--n:${i};--h:${a?.w ? Math.max(.08, a.w[i] / 100) : .1}"></i>`).join('')}</div></div>
 <div class="acts"><button class="act like${on ? ' on' : ''}" data-act="like">${ic('heart')}<span>${t(on ? 'saved' : 'save')}</span></button><button class="act" data-act="open" data-arg="clip">${ic('cut')}<span>${t('clip')}</span></button><button class="act" data-act="open" data-arg="tempo">${ic('metro')}<span>${t('tempo')}</span></button></div>`;
 }
 function layout(enter) {
@@ -145,7 +148,7 @@ const UI = {
   analysed(x) {
     const e = els.get(Q.i), a = S.an[x.id]; if (!e || !a) return;
     const w = $('.wave', e); w.classList.remove('wait'); w.querySelectorAll('i').forEach((q, i) => q.style.setProperty('--h', Math.max(.08, a.w[i] / 100)));
-    const b = $('.bpm', e), k = $('.key', e); b.textContent = (a.bpm || '—') + ' BPM'; k.textContent = keyName(a); k.hidden = !keyName(a);
+    const b = $('.bpm', e), k = $('.key', e); b.textContent = tagA(x, a); k.textContent = keyName(a); k.hidden = !keyName(a);
     for (const q of [b, k]) { q.classList.remove('pop'); void q.offsetWidth; q.classList.add('pop'); }
     if (pg?.n === 'clip' || pg?.n === 'tempo') hooks[pg.n + 'Ready']?.();
   },
@@ -233,10 +236,10 @@ const R = {
   settings() {
     return top_(backB(), t('settings')) + `<div class="hd" style="margin-bottom:12px">${t('theme')}<strong class="${S.theme.length > 10 ? 'm' : ''}">${S.theme}</strong></div><div class="ths">${Object.keys(TH).map(n => `<button class="th" data-act="theme" data-arg="${n}" style="${Object.entries(vars(n)).map(e => e.join(':')).join(';')}"><span class="mn">${deck({ c: 'a' }, { arm: 1 })}</span>${n}${ra(n === S.theme)}</button>`).join('')}</div><div class="list"><div class="kv"><span>${t('lang')}</span>${seg('lang', ['English', 'Русский'], S.lang === 'ru' ? 1 : 0, 's')}</div>${sw(t('autoplay'), 'autoplay', S.autoplay)}${kv(t('source'), t('s_' + S.src), 'open', 'source')}${kv(t('clear'), '', 'askclear')}</div>`;
   },
-  source() { return top_(backB(), t('source')) + Object.keys(SRC).sort((a, b) => 'lp78cc'.indexOf(a) - 'lp78cc'.indexOf(b)).map(k => `<button class="src" data-act="src" data-arg="${k}">${ic(SRC[k].icon)}<div><p>${t('s_' + k)}</p><small>${t('s_' + k + 's')}</small></div>${ra(S.src === k)}</button>`).join('') + `<p class="hint">${t('rights')}</p>`; },
+  source() { return top_(backB(), t('source')) + ['lp', '78', 'up', 'tp', 'rd', 'cc'].map(k => `<button class="src" data-act="src" data-arg="${k}">${ic(SRC[k].icon)}<div><p>${t('s_' + k)}</p><small>${t('s_' + k + 's')}</small></div>${ra(S.src === k)}</button>`).join('') + `<p class="hint">${t('rights')}</p>`; },
   filters() {
     const gs = GENRES.filter(g => g[3].split(' ').includes(S.src)), h = HIST[S.src], m = Math.max(...h), st = SRC[S.src].step;
-    return top_(backB(), t('filters'), rb('reset', 'freset', t('resetall'))) + `<div class="gens">${gs.map(g => `<button class="gen${g[0] === D.g ? ' on' : ''}" data-act="gen" data-arg="${g[0]}">${g[S.lang === 'ru' ? 2 : 1]}</button>`).join('')}</div><div class="panel"><div class="row"><span class="tag" id="yt">${D.y0} – ${D.y1}</span><span class="r">${t('years')}</span></div>${hist(h.map(v => .06 + .94 * v / m), i => yr(i) + st - 1 >= D.y0 && yr(i) <= D.y1)}<div class="ax"><span>${yr(0)}</span><span>${yr(Math.floor(h.length / 2))}</span><span>${SRC[S.src].y1}</span></div></div><div class="list">${S.src === 'lp' ? kv(t('style'), D.st.length ? styleName(D.st[0]) + (D.st.length > 1 ? ' +' + (D.st.length - 1) : '') : t('anys'), 'open', 'style') : ''}${kv(t('tempo'), D.b1 ? D.b0 + '–' + D.b1 + ' BPM' : t('anyt'), 'open', 'ftempo')}${kv(t('key'), keyText(), 'open', 'fkey')}${sw(t('rare'), 'rare', D.rare)}</div>${D.b1 || D.k >= 0 || D.mode !== 'any' ? `<p class="hint">${t('slowhint')}</p>` : ''}` + slide(t('find'), 'find');
+    return top_(backB(), t('filters'), rb('reset', 'freset', t('resetall'))) + `<div class="${SRC[S.src].radio ? 'notes two' : 'gens'}">${gs.map(g => `<button class="${SRC[S.src].radio ? 'note' : 'gen'}${g[0] === D.g ? ' on' : ''}" data-act="gen" data-arg="${g[0]}">${g[S.lang === 'ru' ? 2 : 1]}</button>`).join('')}</div>${SRC[S.src].radio ? '' : `<div class="panel"><div class="row"><span class="tag" id="yt">${D.y0} – ${D.y1}</span><span class="r">${t('years')}</span></div>${hist(h.map(v => .06 + .94 * v / m), i => yr(i) + st - 1 >= D.y0 && yr(i) <= D.y1)}<div class="ax"><span>${yr(0)}</span><span>${yr(Math.floor(h.length / 2))}</span><span>${SRC[S.src].y1}</span></div></div>`}<div class="list">${S.src === 'lp' ? kv(t('style'), D.st.length ? styleName(D.st[0]) + (D.st.length > 1 ? ' +' + (D.st.length - 1) : '') : t('anys'), 'open', 'style') : ''}${SRC[S.src].radio ? '' : kv(t('tempo'), D.b1 ? D.b0 + '–' + D.b1 + ' BPM' : t('anyt'), 'open', 'ftempo') + kv(t('key'), keyText(), 'open', 'fkey')}${sw(t('rare'), 'rare', D.rare)}</div>${D.b1 || D.k >= 0 || D.mode !== 'any' ? `<p class="hint">${t('slowhint')}</p>` : ''}` + slide(t('find'), 'find');
   },
   style() { return top_(backB(), t('style'), rb('reset', 'stclear', t('resetall'))) + `<label class="field">${ic('search', 20)}<input id="sq" placeholder="${t('searchstyle')}" autocomplete="off"></label><div class="list" id="stl">${STYLES.map(s => `<button class="kv" data-act="st" data-arg="${esc(s[0])}"><span style="color:var(--ink)">${esc(styleName(s[0]))}</span>${ra(D.st.includes(s[0]))}</button>`).join('')}</div>` + slide(t('apply'), 'back'); },
   ftempo() {
@@ -264,7 +267,7 @@ const BARS = [1, 2, 4, 8, 16];
 const barLen = id => { const a = S.an[id]; return a?.bpm ? (a.sig === '3/4' ? 3 : a.sig === '6/8' ? 3 : 4) * 60 / a.bpm : 0; };
 const durNow = () => { const a = au(), d = a.duration; return d > 0 && isFinite(d) ? d : cur().len; };
 function openClip() {
-  const x = cur(), bl = barLen(x.id), a = au().currentTime || 0; C = { a, b: 0, bars: bl ? 4 : 0, once: false, n: t('clip') + ' ' + (S.clips.length + 1), z: 0 };
+  const x = cur(); if (au().dataset.id !== x.id) return UI.toast(t('looking')); const bl = barLen(x.id), a = au().currentTime || 0; C = { a, b: 0, bars: bl ? 4 : 0, once: false, n: t('clip') + ' ' + (S.clips.length + 1), z: 0 };
   C.b = C.a + (bl ? bl * 4 : 8); clampClip(); open_('clip'); setLoop(); toPlay();
 }
 function clampClip() { const d = durNow(), l = Math.min(C.b - C.a, d); C.a = clamp(C.a, 0, d - l); C.b = C.a + l; }
@@ -298,6 +301,7 @@ function wavePart(id, a, b, n) { const e = P.env, w = S.an[id]?.w, d = durNow();
 function playClip(cid) {
   const k = S.clips.find(c => c.cid === cid), x = k && S.tracks[k.id]; if (!x) return;
   if (P.loop?.cid === cid) return toggle();
+  if (x.range && !BL.has(x.id)) { UI.toast(t('looking')); prep(x).then(() => playClip(cid)).catch(() => UI.toast(t('skip'))); return; }
   if (au().dataset.id !== x.id) load(x, false);
   const a = au(), go = () => { a.currentTime = k.a; }; P.loop = { a: k.a, b: k.b, cid };
   if (a.readyState) go(); else a.addEventListener('loadedmetadata', go, { once: true });
@@ -321,6 +325,7 @@ for (const n of ['crates', 'crate']) hooks[n] = () => { if (!P.loop?.cid) return
 const rangeDrag = (el, n, fn) => { let side = null; const at = e => { const r = el.getBoundingClientRect(); return clamp(Math.floor((e.clientX - r.left) / r.width * n), 0, n - 1); }; el.onpointerdown = e => { el.setPointerCapture(e.pointerId); side = fn(at(e), null); }; el.onpointermove = e => { if (side !== null) side = fn(at(e), side); }; el.onpointerup = el.onpointercancel = () => { side = null; el.dispatchEvent(new Event('done')); }; };
 const after = {
   filters() {
+    if (SRC[S.src].radio) return;
     const G = $('.gens'), st = SRC[S.src].step, bars = [...document.querySelectorAll('.hist i')]; let on = $('.gen.on') || G.firstElementChild;
     G.scrollLeft = on.offsetLeft - (G.clientWidth - 120) / 2;
     G.onscroll = () => { if (!G.isConnected) return; const m = G.scrollLeft + G.clientWidth / 2, b = [...G.children].reduce((a, c) => Math.abs(c.offsetLeft + 60 - m) < Math.abs(a.offsetLeft + 60 - m) ? c : a); if (b !== on) { on.classList.remove('on'); b.classList.add('on'); on = b; D.g = b.dataset.arg; navigator.vibrate?.(4); } };
@@ -385,7 +390,7 @@ const A = {
   back() { if (pg?.n === 'clip') P.loop = null; pg = stack.pop() || null; show('back'); },
   tab(a) { if (a === 'feed') return closeAll(); if (pg?.n !== a) open_(a, undefined, 'tab'); },
   filters() { D = { ...S.f, st: [...S.f.st] }; open_('filters'); },
-  gen(a, b) { b.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }); },
+  gen(a, b) { if (SRC[S.src].radio) { D.g = a; for (const q of b.parentNode.children) q.classList.toggle('on', q === b); return; } b.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }); },
   freset() { D = newFilters(S.src); refresh(); }, rare() { D.rare = !D.rare; flip('rare', D.rare); },
   find() { S.f = D; save(); stack = []; pg = null; Q.crate = null; resetFeed(); if (cur()) Q.i++; waiting = true; show(); begin(); },
   resetall() { S.f = newFilters(S.src); save(); resetFeed(); if (cur()) Q.i++; begin(); },
@@ -420,7 +425,7 @@ const A = {
   csave() { const x = cur(); S.clips.unshift({ cid: 'k' + Date.now(), id: x.id, a: +C.a.toFixed(3), b: +C.b.toFixed(3), bars: C.bars, n: C.n.trim() || t('clip'), w: wavePart(x.id, C.a, C.b, 36) }); if (!inCrates(x.id).length) { quickSave(x.id); heartUI(x.id); } save(); A.back(); UI.toast(t('clipsaved')); },
   breset() { const a = S.an[cur().id] || {}; B.t = []; B.v = B.o = a.bpm || 0; refresh(); }, bset(a) { B.v = +a; $('#bv').textContent = B.v; bump('#bv'); document.querySelectorAll('#bo .opt').forEach(b => b.classList.toggle('on', b.dataset.arg === a)); dial(); },
   bsig() { B.sig = { '4/4': '3/4', '3/4': '6/8', '6/8': '4/4' }[B.sig]; refresh(); }, bkey() { openSheet(`<h2>${t('key')}</h2>${[0, 1].map(m => `<div class="notes" style="gap:6px">${NOTES.map((n, i) => `<button class="note${B.k === i && B.m === m ? ' on' : ''}" style="height:46px;border-radius:16px;font-size:15px" data-act="bk" data-arg="${i}-${m}">${n}${m ? 'm' : ''}</button>`).join('')}</div>`).join('')}`); sheet.dataset.k = 'key'; }, bk(a) { [B.k, B.m] = a.split('-').map(Number); closeSheet(); refresh(); },
-  bsave() { const id = cur().id; S.an[id] = { ...S.an[id], bpm: B.v, k: B.k, m: B.m, sig: B.sig, man: true }; save(); A.back(); const e = els.get(Q.i); if (e) { $('.bpm', e).textContent = (B.v || '—') + ' BPM'; $('.key', e).textContent = keyName(B); $('.key', e).hidden = !keyName(B); } UI.toast(t('temposaved')); }
+  bsave() { const id = cur().id; S.an[id] = { ...S.an[id], bpm: B.v, k: B.k, m: B.m, sig: B.sig, man: true }; save(); A.back(); const e = els.get(Q.i); if (e) { $('.bpm', e).textContent = tagA(cur(), S.an[id]); $('.key', e).textContent = keyName(B); $('.key', e).hidden = !keyName(B); } UI.toast(t('temposaved')); }
 };
 function flip(act, on, re) { const b = page.querySelector(`[data-act="${act}"]`); b.setAttribute('aria-checked', on); $('.sw', b).classList.toggle('on', on); if (re) setTimeout(() => pg && refresh(), 300); }
 function reseg(i, f) { const s = page.querySelector('.seg'); s.style.setProperty('--at', i); [...s.querySelectorAll('button')].forEach((b, j) => b.classList.toggle('on', j === +i)); const w = pg; setTimeout(() => { if (pg === w) f ? f() : refresh(); }, 280); }

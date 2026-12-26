@@ -7,6 +7,7 @@ const KEY = 'samples-app';
 const newFilters = src => ({ g: '', y0: SRC[src].y0, y1: SRC[src].y1, st: [], b0: 0, b1: 0, half: true, k: -1, mode: 'any', match: true, rare: false });
 const S = Object.assign({ theme: 'Porcelain', lang: (navigator.language || '').startsWith('ru') ? 'ru' : 'en', autoplay: true, src: 'lp', seen: false, crates: [], tracks: {}, clips: [], hist: [], an: {}, last: null }, (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } })());
 if (!SRC[S.src]) S.src = 'lp';
+if (S.theme === 'Dark Orange') S.theme = 'Dark Blush';
 if (!TH[S.theme]) S.theme = 'Porcelain';
 S.f = Object.assign(newFilters(S.src), S.f);
 
@@ -38,10 +39,18 @@ async function getJSON(u) {
 const filtered = () => { const f = S.f, s = SRC[S.src]; return !!(f.g || f.st.length || f.b1 || f.k >= 0 || f.rare || f.y0 > s.y0 || f.y1 < s.y1); };
 function query(wide) {
   const f = S.f, s = SRC[S.src], q = [s.q, 'mediatype:audio'];
+  if (s.radio) {
+    const r = rnd(100), k = f.g || (r < 40 ? 'voices' : r < 70 ? 'jingles' : r < 85 ? 'ads' : 'idents');
+    q[0] = RADIO[k] || `${s.q} AND subject:"${k}"`;
+    if (f.rare) q.push('downloads:[0 TO 300]');
+    return q.join(' AND ');
+  }
   let a = f.y0, b = f.y1;
   // без узких фильтров берём случайный отрезок лет: так архив не повторяется
   if (!wide && !f.st.length && b - a > 3) { a = f.y0 + rnd(b - a - 1); b = a + 2; }
-  if (wide !== 2) q.push(`year:[${a} TO ${b}]`);
+  if (!s.any || f.y0 > s.y0 || f.y1 < s.y1) q.push(`year:[${a} TO ${b}]`);
+  else if (!wide && !f.g && !f.rare) { const c = 'abcdefghijklmnopqrstuvwxyz'[rnd(26)]; q.push(`identifier:(${c}* OR ${c.toUpperCase()}*)`); }
+  if (s.not && !f.g) q.push(`NOT subject:(${s.not})`);
   if (f.g === 'stage') q.push('(subject:"stage & screen" OR subject:soundtrack)');
   else if (f.g) q.push(`subject:"${f.g}"`);
   else if (S.src === 'lp' && !f.st.length) q.push('NOT subject:classical', 'NOT subject:"non-music"', 'NOT subject:"spoken word"', 'NOT subject:"children\'s"', 'NOT subject:comedy', 'NOT title:(concerto OR concertos OR symphony OR symphonies OR sonata OR sonatas OR cantata OR requiem OR quartets OR opera)', 'NOT creator:(bach OR mozart OR beethoven OR brahms OR schubert OR chopin OR haydn OR handel OR vivaldi OR verdi OR wagner OR tchaikovsky OR schumann OR liszt OR debussy OR puccini)');
@@ -74,12 +83,59 @@ const human = s => { const m = /^([^,]+), ([^,\d]+?)(, .*)?$/.exec(s || ''); ret
 async function resolve(d) {
   const m = await getJSON(IA + 'metadata/' + encodeURIComponent(d.identifier));
   if (m.is_dark || !m.files) return null;
-  const ok = m.files.filter(f => /mp3/i.test(f.format || '') && f.private !== 'true' && !/sample|_64kb|_vbr\.m3u/i.test(f.name)).map(f => ({ ...f, len: secs(f.length) })).filter(f => f.len >= 45 && f.len <= 900 && +f.size < 18e6);
+  const s = SRC[S.src], ok = m.files.filter(f => /mp3/i.test(f.format || '') && f.private !== 'true' && !/sample|_64kb|_vbr\.m3u/i.test(f.name)).map(f => ({ ...f, len: secs(f.length) })).filter(f => s.cut ? f.len >= (s.radio ? 4 : 45) && f.len < 4 * 3600 : f.len >= 45 && f.len <= 900 && +f.size < 18e6);
   if (!ok.length) return null;
   const f = ok[S.src === '78' ? 0 : rnd(ok.length)], md = m.metadata || {};
-  const title = caps(tidy(f.title || (ok.length === 1 ? one(md.title) : f.name)) || one(md.title) || '—');
+  let title = caps(tidy(f.title || (ok.length === 1 ? one(md.title) : f.name)) || one(md.title) || '—');
   const year = String(d.year || one(md.year) || one(md.date) || '').slice(0, 4);
-  return { id: d.identifier + '/' + f.name, item: d.identifier, title, artist: human(one(md.creator) || one(f.creator) || f.artist || ''), album: one(md.title) || '', year, url: IA + 'download/' + d.identifier + '/' + f.name.split('/').map(encodeURIComponent).join('/'), len: f.len, c: 'abcd'[[...d.identifier].reduce((a, c) => a + c.charCodeAt(0), 0) % 4] };
+  let artist = human(one(md.creator) || one(f.creator) || f.artist || '');
+  if (s.cut && !artist) { const p = /^(.{2,60}?)\s+[-–—]\s+(.+)$/.exec(title); if (p && !s.radio) { artist = p[1]; title = p[2]; } }
+  else if (artist && title.toLowerCase().startsWith(artist.toLowerCase() + ' - ')) title = title.slice(artist.length + 3).trim();
+  if (s.radio && !artist) artist = [].concat(md.subject || []).flatMap(v => v.split(/[;,]/)).map(v => v.trim()).find(v => v.length < 40 && !/^(otr|old.?time.?radio|comedy|drama|radio|mystery|detective|horror|western|adventure|jingles?|vintage|broadcast|\d+)/i.test(v)) || '';
+  const x = { id: d.identifier + '/' + f.name, item: d.identifier, title, artist, album: one(md.title) || '', year, url: IA + 'download/' + d.identifier + '/' + f.name.split('/').map(encodeURIComponent).join('/'), len: f.len, c: 'abcd'[[...d.identifier].reduce((a, c) => a + c.charCodeAt(0), 0) % 4] };
+  if (s.cut && f.len > s.cut) {
+    const r = Math.random(), part = !s.radio ? '' : r < .4 ? 'a' : r < .6 ? 'z' : 'm', bps = f.size / f.len;
+    const off = part === 'a' ? 0 : part === 'z' ? f.len - CUT - 1 : Math.floor(20 + Math.random() * (f.len - CUT - 40));
+    const b = Math.floor(off * bps); x.range = [b, Math.min(+f.size - 1, Math.floor(b + CUT * bps))]; x.off = Math.round(off); x.id += '#' + x.off; x.len = CUT;
+    if (part) x.part = part; else x.hi = true;
+    await prep(x);
+  }
+  return x;
+}
+/* ---------- куски длинных записей ---------- */
+const CUT = 75, BL = new Map(), making = {};
+const srcOf = x => x.range ? BL.get(x.id) : x.url;
+// начало первого целого mp3-кадра: кусок вырезан с середины
+function sync(u) {
+  const R = [44100, 48000, 32000], K1 = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320], K2 = [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160];
+  const size = i => {
+    if (u[i] !== 255 || (u[i + 1] & 0xE6) !== 0xE2) return 0;
+    const v = (u[i + 1] >> 3) & 3, b = u[i + 2] >> 4, r = (u[i + 2] >> 2) & 3; if (v === 1 || !b || b > 14 || r > 2) return 0;
+    const sr = R[r] >> (v === 3 ? 0 : v === 2 ? 1 : 2); return Math.floor((v === 3 ? 144 * K1[b] : 72 * K2[b]) * 1000 / sr) + ((u[i + 2] >> 1) & 1);
+  };
+  for (let i = 0; i < Math.min(u.length - 4, 60000); i++) { const a = size(i), b = a && size(i + a); if (b && size(i + a + b)) return i; }
+  return 0;
+}
+function wav(a) {
+  const n = a.numberOfChannels, sr = a.sampleRate, skip = Math.min(a.length >> 1, Math.floor(sr * .06)), L = a.length - skip, v = new DataView(new ArrayBuffer(44 + L * n * 2)), w = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  w(0, 'RIFF'); v.setUint32(4, 36 + L * n * 2, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, n, true); v.setUint32(24, sr, true); v.setUint32(28, sr * n * 2, true); v.setUint16(32, n * 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, L * n * 2, true);
+  const pcm = new Int16Array(v.buffer, 44), fade = Math.floor(sr * .03);
+  for (let c = 0; c < n; c++) { const d = a.getChannelData(c); for (let i = 0; i < L; i++) pcm[i * n + c] = clamp(d[i + skip], -1, 1) * Math.min(1, i / fade, (L - i) / fade) * 32767; }
+  return new Blob([v.buffer], { type: 'audio/wav' });
+}
+function prep(x) {
+  if (BL.has(x.id)) return Promise.resolve();
+  return making[x.id] ??= (async () => {
+    const c = new AbortController(), to = setTimeout(() => c.abort(), 25000);
+    try {
+      const r = await fetch(x.url, { signal: c.signal, headers: { Range: `bytes=${x.range[0]}-${x.range[1]}` } }); if (r.status !== 206) throw new Error('range ' + r.status);
+      const u = new Uint8Array(await r.arrayBuffer()), i = sync(u), ctx = new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(x.hi ? 2 : 1, 1, x.hi ? 44100 : 24000);
+      const a = await ctx.decodeAudioData(u.slice(i).buffer); if (a.duration < 5) throw new Error('short');
+      x.len = a.duration - .06;
+      for (const k of BL.keys()) { if (BL.size < 6) break; if (P.a.some(e => e.dataset.id === k)) continue; URL.revokeObjectURL(BL.get(k)); BL.delete(k); }
+      BL.set(x.id, URL.createObjectURL(wav(a)));
+    } finally { clearTimeout(to); delete making[x.id]; }
+  })();
 }
 const matchKeys = (k, m) => m ? [[k, 1], [(k + 3) % 12, 0], [(k + 5) % 12, 1], [(k + 7) % 12, 1]] : [[k, 0], [(k + 9) % 12, 1], [(k + 5) % 12, 0], [(k + 7) % 12, 0]];
 function fits(a) {
@@ -119,7 +175,7 @@ async function nextTrack(tk) {
   let dry = 0, err = 0;
   for (let n = 0; n < 16 && tk === Q.token;) {
     if (!Q.pool.length) { const d = await docs(); if (tk !== Q.token) return null; Q.pool = d.slice(0, 6); if (!Q.pool.length) { if (++dry > 1) return null; continue; } }
-    const batch = Q.pool.splice(0, 3); n += batch.length;
+    const batch = Q.pool.splice(0, SRC[S.src].cut ? 2 : 3); n += batch.length;
     const jobs = batch.map(async d => {
       if (used.has(d.identifier) && n < 10) throw 0;
       const x = await resolve(d).catch(e => { err++; throw e; });
@@ -144,7 +200,7 @@ async function nextMeasured(tk, used) {
       if (used.has(d.identifier)) { if (Q.pool.length === 0) dry += .5; continue; }
       try {
         const x = await resolve(d); if (!x || hit) continue;
-        const a = await analyse(x.url, stop.signal, 700000);
+        const a = x.range ? await analyse(srcOf(x), stop.signal) : await analyse(x.url, stop.signal, 700000);
         if (!hit && fits(a)) { x.pre = { bpm: a.bpm, k: a.k, m: a.m }; hit = x; stop.abort(); }
       } catch (e) { if (hit) return; err++; if (!navigator.onLine) throw new TypeError('offline'); }
     }
@@ -186,8 +242,15 @@ function unlock() {
 }
 function load(x, play = true) {
   if (!x?.url) { au().pause(); return; }
+  P.want = play;
+  if (P.pend === x.id && !BL.has(x.id)) return; // кусок уже готовится
+  P.pend = null; P.ctl?.abort();
+  if (x.range && !BL.has(x.id)) {
+    P.pend = x.id; au().pause(); P.on = false; P.loop = null; P.env = null; UI.play();
+    prep(x).then(() => { if (P.pend === x.id) load(x, P.want); }).catch(() => { if (P.pend !== x.id) return; P.pend = null; if (navigator.onLine) UI.toast(t('skip')); else UI.fail(); }); return;
+  }
   const old = au(), pre = P.a[1 - P.n];
-  if (pre.dataset.id !== x.id) { pre.src = x.url; pre.dataset.id = x.id; }
+  if (pre.dataset.id !== x.id || (x.range && pre.src !== srcOf(x))) { pre.src = srcOf(x); pre.dataset.id = x.id; }
   P.n = 1 - P.n; old.pause(); P.loop = null; P.env = null; pre.muted = false;
   try { if (pre.readyState) pre.currentTime = 0; } catch {}
   if (play) toPlay(); else P.on = false;
@@ -197,7 +260,8 @@ function load(x, play = true) {
   // волну считаем, только если на треке задержались
   setTimeout(() => {
     if (sg.aborted) return;
-    analyse(x.url, sg).then(r => {
+    analyse(srcOf(x), sg).then(r => {
+      if (x.part) { r.bpm = 0; r.k = -1; } // у речи темпа и тональности нет
       const o = S.an[x.id] || {};
       const keep = o.man || (x.pre && o.bpm !== undefined && !fits(r));
       S.an[x.id] = { ...o, bpm: keep ? o.bpm : r.bpm || o.bpm || 0, k: keep ? o.k : r.k, m: keep ? o.m : r.m, w: r.w };
@@ -208,8 +272,8 @@ function load(x, play = true) {
 }
 function toPlay() { const a = au(); P.on = true; UI.play(); Promise.resolve(a.play()).catch(e => { if (a === au() && e.name === 'NotAllowedError') { P.on = false; UI.play(); } }); }
 function toPause() { P.on = false; au().pause(); UI.play(); }
-const toggle = () => P.on ? toPause() : toPlay();
-function preload() { const n = Q.list[Q.i + 1], o = P.a[1 - P.n]; if (n?.url && o.dataset.id !== n.id && !P.loop) { o.src = n.url; o.dataset.id = n.id; } }
+const toggle = () => P.pend ? void (P.want = !P.want) : P.on ? toPause() : toPlay();
+function preload() { const n = Q.list[Q.i + 1], o = P.a[1 - P.n]; if (n?.url && o.dataset.id !== n.id && !P.loop && srcOf(n)) { o.src = srcOf(n); o.dataset.id = n.id; } }
 P.a.forEach(a => {
   a.addEventListener('playing', () => { if (a === au() && a.dataset.id && !a.muted) { P.fails = 0; P.on = true; UI.play(); setTimeout(() => a === au() && preload(), 1500); } });
   a.addEventListener('ended', () => { if (a !== au() || !a.dataset.id) return; if (P.loop) { a.currentTime = P.loop.a; a.play(); } else if (S.autoplay && UI.next(true)) return; else { P.on = false; UI.play(); } });
