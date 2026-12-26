@@ -91,7 +91,7 @@ svg{display:block}
 #nav.off{transform:translateY(120px);opacity:0;pointer-events:none}
 #nav button{flex:1;border-radius:26px;display:flex;align-items:center;justify-content:center;gap:0;color:var(--muted);font-size:14px;font-weight:500;overflow:hidden;transition:flex .45s var(--ease),background-color .3s,color .3s}
 #nav button span{max-width:0;opacity:0;white-space:nowrap;transition:max-width .45s var(--ease),opacity .25s,margin .45s}
-#nav button.on{flex:1.5;background:var(--button);color:var(--onButton)}
+#nav button.on{flex:1.9;background:var(--button);color:var(--onButton)}
 #nav button.on span{max-width:90px;opacity:1;margin-left:8px}
 #nav button:active .i{transform:scale(.85)}#nav .i{transition:transform .3s var(--spring)}
 
@@ -140,6 +140,34 @@ svg{display:block}
 @keyframes shine{0%{transform:translateX(-100%)}60%,100%{transform:translateX(100%)}}
 .slide em{position:absolute;left:5px;top:5px;width:104px;height:58px;border-radius:29px;display:grid;place-items:center;background:color-mix(in srgb,var(--onButton) 24%,var(--button));color:var(--onButton);transform:translateX(var(--x,0));transition:transform .45s var(--spring)}
 .slide.d em{transition:none}
+
+/* цель на день */
+.gp{display:flex;align-items:center;gap:8px;padding:11px 18px 11px 14px;font-variant-numeric:tabular-nums;transition:transform .35s var(--spring)}.gp:active{transform:scale(.95)}
+.gp span{overflow:hidden;text-overflow:ellipsis}
+.rg{flex:none;fill:none;stroke:var(--off);stroke-width:2.6;stroke-linecap:round}.rg .p{stroke:var(--acc3);transform:rotate(-90deg);transform-origin:center}
+.rg.ok circle{fill:var(--acc3);stroke:none}.rg.ok path{stroke:var(--card);stroke-width:1.9;stroke-linejoin:round}
+.rg.pop{animation:beat .6s var(--spring)}
+.gd{position:relative;width:236px;height:236px;margin:10px auto 22px;border-radius:50%;background:var(--card);box-shadow:var(--soft);display:flex;flex-direction:column;align-items:center;justify-content:center}
+.gd svg{position:absolute;inset:0;fill:none;stroke:var(--line);stroke-linecap:round}
+.gd .on{animation:seg .45s var(--ease) backwards;animation-delay:calc(var(--n)*35ms)}
+@keyframes seg{from{opacity:0;stroke-width:0}}
+.gd strong{font-size:76px;line-height:80px;font-weight:600;letter-spacing:-3px;font-variant-numeric:tabular-nums}.gd strong.s{font-size:60px}.gd small{font-size:17px;color:var(--sub)}
+.gt{text-align:center;margin-bottom:22px}.gt h1{font-size:28px;line-height:34px;font-weight:600;letter-spacing:-.42px}.gt p{color:var(--sub);font-size:15px;margin-top:3px}
+.wk{display:block;text-align:left;transition:transform .35s var(--spring)}.wk:active{transform:scale(.97)}
+.wb,.wl{display:grid;grid-template-columns:repeat(7,1fr);justify-items:center}
+.wb{height:88px;margin-top:14px;align-items:end;position:relative}
+.wb:before{content:"";position:absolute;left:0;right:0;bottom:calc(var(--g)*100%);height:1px;background:rgba(255,255,255,.3)}
+.wb i{width:26px;height:calc(var(--h)*100%);border-radius:8px;background:rgba(255,255,255,.18);position:relative;transform-origin:bottom;animation:gr .6s var(--ease) backwards;animation-delay:calc(var(--n)*40ms)}
+.wb .sm{background:rgba(255,255,255,.45)}.wb .now{background:#fff}.wb .ok{background:var(--clip)}
+.wl{margin-top:8px;font-size:12px}.wl b{font-weight:500;opacity:.6}.wl .now{opacity:1}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);justify-items:center;gap:10px 0;background:var(--card);box-shadow:var(--soft);border-radius:34px;padding:18px 14px 20px;margin-bottom:12px}
+.cal b{font-size:12px;font-weight:500;color:var(--muted)}
+.cal span{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-size:14px;font-weight:500;color:var(--muted);font-variant-numeric:tabular-nums}
+.cal .sm{background:var(--chip);color:var(--ink)}.cal .ok{background:var(--clip);color:var(--panelInk);animation:pop .4s var(--spring) backwards;animation-delay:calc(var(--n)*12ms)}
+.cal .now{box-shadow:inset 0 0 0 1.5px var(--ink);color:var(--ink)}.cal .ok.now{color:var(--panelInk)}
+.still .gd .on,.still .wb i,.still .cal .ok{animation:none}
+.gok{margin:8px auto 12px;fill:none;stroke-linecap:round;stroke-linejoin:round}.gok *{stroke:var(--acc3);stroke-width:4;stroke-dasharray:100;animation:dr .7s .25s var(--ease) backwards}.gok path{stroke:var(--ink);stroke-width:4.5;animation-delay:.7s;animation-duration:.4s}
+@keyframes dr{from{stroke-dashoffset:100;opacity:0}}
 
 /* фильтры */
 .gens{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -20px;padding:8px calc(50% - 60px) 18px;scrollbar-width:none}
@@ -220,7 +248,7 @@ canvas{display:block;width:100%;height:110px;margin:16px 0 10px;touch-action:non
 .rip{position:absolute!important;inset:44px;border-radius:50%;box-shadow:0 0 0 2px var(--acc3);animation:rip .6s ease-out both;pointer-events:none}
 @keyframes rip{to{transform:scale(1.4);opacity:0}}
 
-@media(max-height:790px){.dial{zoom:.82}}
+@media(max-height:790px){.dial{zoom:.82}.gd{zoom:.78;margin:4px auto 16px}.gt{margin-bottom:14px}}
 
 /* шторка */
 #scrim{position:absolute;z-index:5;inset:0;background:var(--scrim);opacity:0;pointer-events:none;transition:opacity .35s}

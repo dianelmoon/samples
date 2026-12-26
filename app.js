@@ -1,5 +1,6 @@
 // Интерфейс: лента, страницы, шторки, микроанимации
 const IC = {
+  flag: '<path d="M6.5 20V4.500M6.500 5.500h11l-2.800 4 2.800 4h-11"/>', left: '<path d="m14.500 6.500-5.500 5.500 5.500 5.500"/>',
   sliders: '<path d="M4 8h9M19 8h1M4 16h1M11 16h9"/><circle cx="16" cy="8" r="2.6"/><circle cx="8" cy="16" r="2.6"/>', share: '<path d="M12 15V4M8 7.5 12 3.8l4 3.7M6 11.5v7.7h12v-7.7"/>',
   heart: '<path d="M12 19.5S4.5 15 4.5 9.6A3.9 3.9 0 0 1 12 8a3.9 3.9 0 0 1 7.5 1.6C19.5 15 12 19.5 12 19.5Z"/>', cut: '<path d="M5 5v14M19 5v14M9 10v4M12 8v8M15 10v4"/>', metro: '<path d="M9 4.5h6l3.5 15h-13zM12 15.5l5-8"/>',
   disc: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2.6"/>', box: '<path d="M4.5 9.5h15v9.5h-15zM6.5 6.5h11M8.5 3.7h7"/>', clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
@@ -99,7 +100,9 @@ function descr() {
   if (!p.length && f.rare) p.push(t('rare'));
   return p.slice(0, 2).join(', ') || t('shuffle');
 }
-function head() { $('#ftop').innerHTML = rb('sliders', 'filters', t('filters'), filtered() || measured()) + `<div class="pill">${esc(descr())}</div>` + (cur() ? rb('share', 'share', S.lang === 'ru' ? 'Поделиться' : 'Share') : '<i class="rb gap"></i>'); }
+const gtext = () => gcount() + ' ' + t('g_of') + ' ' + S.goal.n;
+const ring = (n, all) => n >= all ? '<svg class="rg ok" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9"/><path d="m6.200 10.300 2.500 2.500 5-5.300"/></svg>' : `<svg class="rg" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.500"/>${n ? `<circle class="p" cx="10" cy="10" r="7.500" pathLength="100" stroke-dasharray="${(n / all * 100).toFixed(1)} 100"/>` : ''}</svg>`;
+function head() { $('#ftop').innerHTML = rb('sliders', 'filters', t('filters'), filtered() || measured()) + (S.goal.feed ? `<button class="pill gp" data-act="tab" data-arg="goal" aria-label="${esc(t('g_t') + ': ' + gtext())}">${ring(gcount(), S.goal.n)}<span>${esc(Q.crate || gtext())}</span></button>` : `<div class="pill">${esc(descr())}</div>`) + (cur() ? rb('share', 'share', S.lang === 'ru' ? 'Поделиться' : 'Share') : '<i class="rb gap"></i>'); }
 function begin(play = S.seen) {
   const x = cur(); waiting = !x;
   if (!x) { P.ctl?.abort(); P.loop = null; au().pause(); P.on = false; layout(); fill(); return; }
@@ -152,6 +155,13 @@ const UI = {
     for (const q of [b, k]) { q.classList.remove('pop'); void q.offsetWidth; q.classList.add('pop'); }
     if (pg?.n === 'clip' || pg?.n === 'tempo') hooks[pg.n + 'Ready']?.();
   },
+  counted() {
+    head(); const q = $('.gp .rg'); q?.classList.add('pop'); if (pg?.n === 'goal' || pg?.n === 'progress') refresh();
+    const k = dkey(gday()); if (gcount() < S.goal.n || S.goal.done === k) return;
+    S.goal.done = k; save(); navigator.vibrate?.([12, 60, 18]);
+    if (pg || g || !S.goal.feed || sheet.classList.contains('on')) return UI.toast(t('g_done'));
+    openSheet(`<svg class="gok" width="64" height="64" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="28" pathLength="100"/><path d="m21 33 8 8 15-17" pathLength="100"/></svg><h2>${gtext()}</h2><p>${t('g_sheet')}</p><button class="btn" data-act="close">${t('g_keep')}</button><button class="btn c" data-act="gsee">${t('g_see')}</button>`); sheet.dataset.k = 'goal';
+  },
   next: () => shift(1), prev: () => shift(-1),
   fail() { Q.list.length = Math.max(0, Q.i); Q.crate = null; Q.token++; Q.state = 'offline'; waiting = true; layout(); },
   toast(s) { const e = $('#toast'); e.textContent = s; e.classList.add('on'); clearTimeout(this.tt); this.tt = setTimeout(() => e.classList.remove('on'), 1900); }
@@ -190,13 +200,13 @@ addEventListener('keydown', e => {
 
 /* ---------- страницы ---------- */
 let pg = null, stack = [];
-const TABS = ['crates', 'history'];
+const TABS = ['crates', 'goal', 'history'], tabOf = n => n === 'progress' ? 'goal' : TABS.includes(n) ? n : '';
 const styleName = s => STYLES.find(x => x[0] === s)?.[S.lang === 'ru' ? 1 : 0] || s;
 function open_(n, a, how = 'fwd') { if (pg && how === 'fwd') stack.push(pg); if (how === 'tab') stack = []; pg = { n, a }; show(how); }
 function show(how) {
   page.hidden = !pg; feed.inert = !!pg; $('#ftop').inert = !!pg;
-  nav.classList.toggle('off', !!pg && !TABS.includes(pg.n));
-  [...nav.children].forEach(b => b.classList.toggle('on', b.dataset.arg === (pg ? (TABS.includes(pg.n) ? pg.n : '') : 'feed')));
+  nav.classList.toggle('off', !!pg && !tabOf(pg.n));
+  [...nav.children].forEach(b => b.classList.toggle('on', b.dataset.arg === (pg ? tabOf(pg.n) : 'feed')));
   if (!pg) { page.innerHTML = ''; if (cur() && au().dataset.id !== cur().id) load(cur(), false); P.loop = null; layout(); return; }
   page.classList.remove('still', 'fwd', 'back', 'tab'); void page.offsetWidth; page.innerHTML = R[pg.n](pg.a); page.scrollTop = 0; page.classList.add(how); after[pg.n]?.(); UI.play();
 }
@@ -209,6 +219,19 @@ const sleeve = c => `<span class="sl c-${c}">${vin(c)}<u></u></span>`;
 const empty = (s, c = 'b', b = true) => `<div class="emp"><div class="cov c-${c}"></div><h1>${t('empty')}</h1><p>${t(s)}</p>${b ? `<button class="btn" data-act="tab" data-arg="feed">${t('tofeed')}</button>` : ''}</div>`;
 function ago(at) { const m = Math.floor((Date.now() - at) / 6e4); return m < 1 ? t('now') : m < 60 ? pl(m, 'min') : m < 1440 ? pl(Math.floor(m / 60), 'hour') : pl(Math.floor(m / 1440), 'day'); }
 let D = null; // черновик фильтров
+let E = null; // черновик цели
+const fill_ = (k, n) => t(k).replace('{n}', n);
+const about = n => { const m = n * 3; if (m < 60) return pl(m, 'mn'); const h = Math.round(m / 30) / 2; return Number.isInteger(h) ? pl(h, 'hr') : S.lang === 'ru' ? String(h).replace('.', ',') + ' часа' : h + ' hours'; };
+function goalDial(n, all) {
+  const L = 616, w = Math.min(12, L / all * .3), gp = (w / 2 + Math.min(2.5, L / all * .12)) / L, P_ = a => (118 + 98 * Math.sin(2 * Math.PI * a)).toFixed(2) + ' ' + (118 - 98 * Math.cos(2 * Math.PI * a)).toFixed(2);
+  return `<div class="gd"><svg viewBox="0 0 236 236" aria-hidden="true" stroke-width="${w.toFixed(1)}">${Array.from({ length: all }, (_, i) => { const a = i / all + gp, b = (i + 1) / all - gp; return `<path style="--n:${(i * 15 / all).toFixed(1)}${i < n ? ';stroke:' + ramp(i / Math.max(1, all - 1)) : ''}"${i < n ? ' class="on"' : ''} d="M${P_(a)}A98 98 0 ${b - a > .5 ? 1 : 0} 1 ${P_(b)}"/>`; }).join('')}</svg><strong${n > 99 ? ' class="s"' : ''}>${n}</strong><small>${t('g_of')} ${all}</small></div>`;
+}
+const DAYS = () => S.lang === 'ru' ? [...'ПВСЧПСВ'] : [...'MTWTFSS'];
+function weekPanel() {
+  const now = gday(), mon = plus(now, -((now.getDay() + 6) % 7)), l = DAYS().map((s, i) => { const d = plus(mon, i); return { s, v: S.days[dkey(d)]?.[0] || 0, ok: met(d), now: dkey(d) === dkey(now) }; }), mx = Math.max(S.goal.n * 1.15, ...l.map(d => d.v));
+  return `<button class="panel wk" data-act="open" data-arg="progress"><span class="row"><span class="tag">${t('g_week')}</span><span class="r">${l.filter(d => d.ok).length} ${t('g_days')}</span></span><span class="wb" style="--g:${(S.goal.n / mx).toFixed(3)}">${l.map((d, i) => `<i style="--n:${i};--h:${d.v ? Math.max(.08, d.v / mx).toFixed(3) : .06}" class="${d.ok ? 'ok' : d.now ? 'now' : d.v ? 'sm' : ''}"></i>`).join('')}</span><span class="wl">${l.map(d => `<b class="${d.now ? 'now' : ''}">${d.s}</b>`).join('')}</span></button>`;
+}
+const secT = n => S.lang === 'ru' ? pl(n, 'sc').replace('секунда', 'секунду') : pl(n, 'sc'), hourT = n => String(n).padStart(2, '0') + ':00';
 const yr = i => SRC[S.src].y0 + i * SRC[S.src].step;
 const hist = (hs, on) => `<div class="hist">${hs.map((h, i) => `<i style="--n:${i};--h:${h}" class="${on(i) ? 'on' : ''}"></i>`).join('')}</div>`;
 const cr = id => S.crates.find(c => c.id === id);
@@ -227,6 +250,19 @@ const R = {
   newcrate(id) {
     const c = id && cr(id); pg.c ??= c?.c || 'abcd'[S.crates.length % 4];
     return top_(backB(), t(c ? 'rename' : 'newcrate')) + `<div style="width:172px;margin:auto">${sleeve(pg.c)}</div><div class="sws">${[...'abcd'].map(k => `<button class="c-${k}${pg.c === k ? ' on' : ''}" data-act="cratecol" data-arg="${k}" aria-label="${k}"></button>`).join('')}</div><div class="panel"><span class="tag">${t('name')}</span><input class="nm" id="cn" maxlength="40" placeholder="${t('cratename')}" value="${esc(pg.v ?? c?.n ?? '')}" autocomplete="off"></div><button class="btn" style="margin-top:14px" data-act="cratesave">${t(c ? 'savename' : 'create')}</button>`;
+  },
+  goal() {
+    const n = gcount(), a = S.goal.n;
+    return top_('', t('g_t'), rb('pen', 'open:goaledit', t('g_edit'))) + goalDial(n, a) + `<div class="gt"><h1>${n >= a ? t('g_done') : fill_('g_left', a - n)}</h1><p>${fill_('g_hint', pl(a, 'track'))}</p></div>` + weekPanel();
+  },
+  goaledit() {
+    E ||= { ...S.goal };
+    return top_(backB(), t('g_edit'), rb('reset', 'greset', t('resetall'))) + `<div class="len">${rb('minus', 'gminus', '−')}<div class="hd">${t('g_min')}<strong class="${E.n > 9 ? 'm' : ''}" id="gn">${pl(E.n, 'track')}</strong><small>${fill_('g_about', about(E.n))}</small></div>${rb('plus', 'gplus', '+')}</div><div class="opts">${[5, 10, 15, 30].map(v => `<button class="opt${E.n === v ? ' on' : ''}" data-act="gset" data-arg="${v}">${v}<small>${t('g_' + v)}</small></button>`).join('')}</div><div class="list">${kv(t('g_sec'), secT(E.sec), 'gpick', 'sec')}${kv(t('g_start'), hourT(E.start), 'gpick', 'start')}${sw(t('g_feed'), 'gfeed', E.feed)}</div>` + slide(t('g_save'), 'gsave');
+  },
+  progress() {
+    const now = gday(), o = pg.m || 0, first = new Date(now.getFullYear(), now.getMonth() + o, 1, 12), y = first.getFullYear(), m = first.getMonth(), len = new Date(y, m + 1, 0).getDate(), pad = (first.getDay() + 6) % 7, key = d => dkey(new Date(y, m, d, 12));
+    const ds = Array.from({ length: len }, (_, i) => ({ d: i + 1, k: key(i + 1), v: S.days[key(i + 1)]?.[0] || 0, ok: met(new Date(y, m, i + 1, 12)) })), old = Object.keys(S.days).some(k => k < key(1)), { run, best } = streaks(), nm = first.toLocaleDateString(S.lang === 'ru' ? 'ru' : 'en', { month: 'long' }), title = nm[0].toUpperCase() + nm.slice(1) + (y !== now.getFullYear() ? ' ' + y : '');
+    return top_(backB(), t('g_prog')) + `<div class="len">${old ? rb('left', 'gmon:-1', t('g_prev')) : '<i class="rb gap"></i>'}<div class="hd">${title}<strong class="m">${pl(ds.filter(d => d.ok).length, 'dn')}</strong><small>${t('g_done').toLowerCase()}</small></div>${o < 0 ? rb('chev', 'gmon:1', t('g_next')) : '<i class="rb gap"></i>'}</div><div class="cal">${DAYS().map(s => `<b>${s}</b>`).join('')}${'<i></i>'.repeat(pad)}${ds.map(d => `<span style="--n:${d.d}" class="${d.ok ? 'ok' : d.v ? 'sm' : ''}${d.k === dkey(now) ? ' now' : ''}"${d.v ? ` title="${pl(d.v, 'track')}"` : ''}>${d.d}</span>`).join('')}</div><div class="list"><div class="kv"><span>${t('g_run')}</span><span>${pl(run, 'dn')}</span></div><div class="kv"><span>${t('g_best')}</span><span>${pl(best, 'dn')}</span></div><div class="kv"><span>${t('g_month')}</span><span>${ds.reduce((s, d) => s + d.v, 0)}</span></div></div>`;
   },
   history() {
     const d = new Date().setHours(0, 0, 0, 0), n = S.hist.filter(h => h.at >= d).length;
@@ -381,14 +417,21 @@ function heartUI(id) {
 function burst(b) { b.classList.remove('hit'); void b.offsetWidth; b.classList.add('hit'); if (!b.classList.contains('act')) return; for (let i = 0; i < 8; i++) { const s = document.createElement('i'); s.className = 'spark'; s.style.setProperty('--x', Math.cos(i * .785) * 30 + 'px'); s.style.setProperty('--y', Math.sin(i * .785) * 26 + 'px'); b.append(s); setTimeout(() => s.remove(), 620); } }
 async function shareIt(d) { try { if (navigator.share) return await navigator.share(d); await navigator.clipboard.writeText([d.text, d.url].filter(Boolean).join('\n')); UI.toast(t('copied')); } catch {} }
 const pageUrl = x => IA + 'details/' + encodeURIComponent(x.item);
-function relang() { document.documentElement.lang = S.lang; nav.innerHTML = [['feed', 'disc'], ['crates', 'box'], ['history', 'clock']].map(([n, i]) => `<button data-act="tab" data-arg="${n}" aria-label="${t(n)}">${ic(i)}<span>${t(n)}</span></button>`).join(''); }
+function relang() { document.documentElement.lang = S.lang; nav.innerHTML = [['feed', 'disc'], ['crates', 'box'], ['goal', 'flag'], ['history', 'clock']].map(([n, i]) => `<button data-act="tab" data-arg="${n}" aria-label="${t(n)}">${ic(i)}<span>${t(n)}</span></button>`).join(''); }
 
 /* ---------- действия ---------- */
 const A = {
   toggle() { if (cur()) toggle(); }, pp: () => toggle(), again() { Q.state = 'loading'; waiting = true; layout(); fill(); },
-  open(a) { const [n, ...r] = a.split(':'); if (n === 'filters') return A.filters(); if (n === 'clip') return cur() && openClip(); if (n === 'tempo') return cur() && openTempo(); open_(n, r.join(':') || undefined); },
+  open(a) { const [n, ...r] = a.split(':'); if (n === 'filters') return A.filters(); if (n === 'goaledit') E = null; if (n === 'clip') return cur() && openClip(); if (n === 'tempo') return cur() && openTempo(); open_(n, r.join(':') || undefined); },
   back() { if (pg?.n === 'clip') P.loop = null; pg = stack.pop() || null; show('back'); },
   tab(a) { if (a === 'feed') return closeAll(); if (pg?.n !== a) open_(a, undefined, 'tab'); },
+  gsee() { closeSheet(); A.tab('goal'); },
+  gnum(n) { E.n = clamp(n, 1, 100); refresh(); bump('#gn'); }, gset: a => A.gnum(+a), gminus: () => A.gnum(E.n > 20 ? Math.ceil(E.n / 5) * 5 - 5 : E.n - 1), gplus: () => A.gnum(E.n >= 20 ? Math.floor(E.n / 5) * 5 + 5 : E.n + 1),
+  greset() { Object.assign(E, GOAL0); refresh(); bump('#gn'); }, gfeed() { E.feed = !E.feed; flip('gfeed', E.feed); },
+  gpick(k) { openSheet(`<h2>${t('g_' + k)}</h2>${(k === 'sec' ? [5, 10, 20, 30, 60] : [0, 3, 4, 5, 6]).map(v => `<button class="kv" data-act="gval" data-arg="${k}-${v}"><span style="color:var(--ink)">${k === 'sec' ? secT(v) : hourT(v)}</span>${ra(E[k] === v)}</button>`).join('')}`); sheet.dataset.k = 'gpick'; },
+  gval(a) { const [k, v] = a.split('-'); E[k] = +v; closeSheet(); refresh(); },
+  gsave() { S.goal = { ...S.goal, n: E.n, sec: E.sec, start: E.start, feed: E.feed }; const k = dkey(gday()), v = S.days[k]; if (v) v[1] = E.n; S.goal.done = gcount() >= E.n ? k : ''; E = null; save(); head(); A.back(); UI.toast(t('g_saved')); },
+  gmon(a) { pg.m = Math.min(0, (pg.m || 0) + +a); refresh(); },
   filters() { D = { ...S.f, st: [...S.f.st] }; open_('filters'); },
   gen(a, b) { if (SRC[S.src].radio) { D.g = a; for (const q of b.parentNode.children) q.classList.toggle('on', q === b); return; } b.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }); },
   freset() { D = newFilters(S.src); refresh(); }, rare() { D.rare = !D.rare; flip('rare', D.rare); },
@@ -445,6 +488,9 @@ document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.ma
 
 /* ---------- запуск ---------- */
 addEventListener('resize', () => { fitDeck(); });
+let dayWas = dkey(gday());
+const newDay = () => { const k = dkey(gday()); if (k === dayWas) return; dayWas = k; head(); if (pg?.n === 'goal' || pg?.n === 'progress') refresh(); };
+setInterval(newDay, 30000); document.addEventListener('visibilitychange', newDay);
 addEventListener('online', () => { if (Q.state === 'offline') A.again(); });
 applyTheme(); relang(); show(); fitDeck();
 Q.i = 0; Q.state = 'loading'; begin();

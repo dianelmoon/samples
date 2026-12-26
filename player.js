@@ -10,6 +10,25 @@ if (!SRC[S.src]) S.src = 'lp';
 if (S.theme === 'Dark Orange') S.theme = 'Dark Blush';
 if (!TH[S.theme]) S.theme = 'Porcelain';
 S.f = Object.assign(newFilters(S.src), S.f);
+// цель на день: days = { дата: [засчитано, цель в тот день] }, heard = { трек: когда засчитан }
+const GOAL0 = { n: 15, sec: 20, start: 0, feed: true };
+S.goal = Object.assign({ ...GOAL0, done: '' }, S.goal); S.days ||= {}; S.heard ||= {};
+const dkey = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+const gday = (at = Date.now()) => { const d = new Date(at); d.setHours(d.getHours() - S.goal.start); return new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12); };
+const plus = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n, 12);
+const gcount = () => S.days[dkey(gday())]?.[0] || 0;
+const met = d => { const v = S.days[dkey(d)]; return !!v && v[0] >= v[1]; };
+function countTrack(id) {
+  const k = dkey(gday()); if (S.heard[id] && dkey(gday(S.heard[id])) === k) return false;
+  for (const i in S.heard) if (Date.now() - S.heard[i] > 1728e5) delete S.heard[i];
+  S.heard[id] = Date.now(); const v = S.days[k] ??= [0, 0]; v[0]++; v[1] = S.goal.n; save(); return true;
+}
+function streaks() {
+  let run = met(gday()) ? 1 : 0, best = 0, n = 0, last = null;
+  for (let d = plus(gday(), -1); met(d); d = plus(d, -1)) run++;
+  for (const k of Object.keys(S.days).sort()) { const [y, m, q] = k.split('-').map(Number), d = new Date(y, m - 1, q, 12); if (!met(d)) { n = 0; last = null; continue; } n = last && dkey(plus(last, 1)) === k ? n + 1 : 1; last = d; best = Math.max(best, n); }
+  return { run, best };
+}
 
 const t = k => (TX[k] || [k, k])[S.lang === 'ru' ? 1 : 0];
 function pl(n, w) {
@@ -274,7 +293,16 @@ function toPlay() { const a = au(); P.on = true; UI.play(); Promise.resolve(a.pl
 function toPause() { P.on = false; au().pause(); UI.play(); }
 const toggle = () => P.pend ? void (P.want = !P.want) : P.on ? toPause() : toPlay();
 function preload() { const n = Q.list[Q.i + 1], o = P.a[1 - P.n]; if (n?.url && o.dataset.id !== n.id && !P.loop && srcOf(n)) { o.src = srcOf(n); o.dataset.id = n.id; } }
+// считаем только реально прозвучавшие секунды: перемотка не в счёт
+const H = { id: '', s: 0, t: null };
 P.a.forEach(a => {
+  for (const n of ['seeking', 'pause']) a.addEventListener(n, () => { if (a === au()) H.t = null; });
+  a.addEventListener('timeupdate', () => {
+    if (a !== au() || !a.dataset.id || a.muted || a.paused || a.seeking) return;
+    const id = a.dataset.id, c = a.currentTime; if (H.id !== id) { H.id = id; H.s = 0; H.t = null; }
+    if (H.t !== null && c > H.t && c - H.t < 5) H.s += c - H.t; H.t = c;
+    if (H.s >= Math.min(S.goal.sec, (a.duration || 1e9) * .8) && countTrack(id)) UI.counted();
+  });
   a.addEventListener('playing', () => { if (a === au() && a.dataset.id && !a.muted) { P.fails = 0; P.on = true; UI.play(); setTimeout(() => a === au() && preload(), 1500); } });
   a.addEventListener('ended', () => { if (a !== au() || !a.dataset.id) return; if (P.loop) { a.currentTime = P.loop.a; a.play(); } else if (S.autoplay && UI.next(true)) return; else { P.on = false; UI.play(); } });
   a.addEventListener('error', () => {
