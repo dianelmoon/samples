@@ -120,7 +120,7 @@ async function resolve(d) {
   if (s.cut && f.len > s.cut) {
     const r = Math.random(), part = !s.radio ? '' : r < .4 ? 'a' : r < .6 ? 'z' : 'm', bps = f.size / f.len;
     const off = part === 'a' ? 0 : part === 'z' ? f.len - CUT - 1 : Math.floor(20 + Math.random() * (f.len - CUT - 40));
-    const b = Math.floor(off * bps); x.range = [b, Math.min(+f.size - 1, Math.floor(b + CUT * bps))]; x.off = Math.round(off); x.id += '#' + x.off; x.len = CUT;
+    const b = Math.floor(off * bps); x.range = [b, Math.min(+f.size - 1, Math.floor(b + CUT * bps))]; x.off = Math.round(off); x.size = +f.size; x.full = f.len; x.id += '#' + x.off; x.len = CUT;
     if (part) x.part = part; else x.hi = true;
     await prep(x);
   }

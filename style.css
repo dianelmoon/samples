@@ -38,7 +38,7 @@ svg{display:block}
 .card.state .by{white-space:normal;max-width:290px;font-size:16px;margin-bottom:24px}
 .card.state .btn{width:200px;margin-bottom:10px}
 .card.state .fit{margin:0 0 24px}
-.now h1,.now .by,.now .panel,.now .act{animation:up .5s var(--ease) both}.now .by{animation-delay:.04s}.now .panel{animation-delay:.07s}.now .act:nth-child(1){animation-delay:.1s}.now .act:nth-child(2){animation-delay:.14s}.now .act:nth-child(3){animation-delay:.18s}
+.now h1,.now .by,.now .panel,.now .act{animation:up .5s var(--ease) both}.now .by{animation-delay:.04s}.now .panel{animation-delay:.07s}.now .act:nth-child(1){animation-delay:.1s}.now .act:nth-child(2){animation-delay:.14s}.now .act:nth-child(3){animation-delay:.18s}.now .act:nth-child(4){animation-delay:.22s}
 @keyframes up{from{opacity:0;transform:translateY(16px)}}
 
 /* проигрыватель */
@@ -78,11 +78,14 @@ svg{display:block}
 .wave i.on{opacity:1}
 .here .wave.wait i{animation:wt 1.4s ease-in-out infinite;animation-delay:calc(var(--n)*45ms - 2s)}
 @keyframes wt{50%{transform:scaleY(.28)}}
-.acts{display:flex;gap:8px;width:100%;margin-top:14px;flex:none}
-.act{flex:1;height:76px;border-radius:22px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;font-size:13px;font-weight:500;position:relative}
+.acts{display:flex;gap:7px;width:100%;margin-top:14px;flex:none}
+.act{min-width:0;flex:1;height:76px;border-radius:22px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;font-size:13px;font-weight:500;position:relative}
 .act.on .i{color:var(--heart);fill:var(--heart)}
 .act.hit .i{animation:beat .55s var(--spring)}
 @keyframes beat{0%{transform:scale(.5)}45%{transform:scale(1.35)}100%{transform:none}}
+.act.dl{overflow:hidden}.act.dl:after{content:"";position:absolute;left:0;right:0;bottom:0;height:4px;background:var(--acc3);transform:scaleX(var(--p,0));transform-origin:left;opacity:0;transition:transform .25s linear,opacity .3s}.act.dl.busy:after{opacity:1}
+.act.dl.busy .i{animation:dn 1s ease-in-out infinite}.act.dl span{font-variant-numeric:tabular-nums}
+@keyframes dn{0%,100%{transform:translateY(-2px)}50%{transform:translateY(3px)}}
 .spark{position:absolute;left:50%;top:27px;width:5px;height:5px;margin:-2px;border-radius:50%;background:var(--heart);pointer-events:none;animation:sp .6s ease-out both}
 @keyframes sp{to{transform:translate(var(--x),var(--y)) scale(.2);opacity:0}}
 

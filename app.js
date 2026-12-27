@@ -1,5 +1,6 @@
 // Интерфейс: лента, страницы, шторки, микроанимации
 const IC = {
+  down: '<path d="M12 4.500v10.500M7.500 11l4.500 4.500 4.500-4.500M5.500 19.500h13"/>',
   flag: '<path d="M6.5 20V4.500M6.500 5.500h11l-2.800 4 2.800 4h-11"/>', left: '<path d="m14.500 6.500-5.500 5.500 5.500 5.500"/>',
   sliders: '<path d="M4 8h9M19 8h1M4 16h1M11 16h9"/><circle cx="16" cy="8" r="2.6"/><circle cx="8" cy="16" r="2.6"/>', share: '<path d="M12 15V4M8 7.5 12 3.8l4 3.7M6 11.5v7.7h12v-7.7"/>',
   heart: '<path d="M12 19.5S4.5 15 4.5 9.6A3.9 3.9 0 0 1 12 8a3.9 3.9 0 0 1 7.5 1.6C19.5 15 12 19.5 12 19.5Z"/>', cut: '<path d="M5 5v14M19 5v14M9 10v4M12 8v8M15 10v4"/>', metro: '<path d="M9 4.5h6l3.5 15h-13zM12 15.5l5-8"/>',
@@ -56,6 +57,39 @@ function deck(x, o = {}) {
   return `<div class="deck${o.load ? ' load' : ''}"${o.arm ? ` style="--arm:${o.arm}deg"` : ''}><span class="plat"></span><svg class="ticks" width="260" height="260">${TICKS}</svg>${x ? `<span class="v big c-${x.c}"><b class="lab"><i>${esc(x.title || '')}</i><i>${esc(x.artist || '')}</i></b></span>` : '<span class="mat"></span>'}<span class="base"></span><svg class="arm" width="318" height="260"><defs><linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="0" y1="29" x2="0" y2="200"><stop offset=".5" style="stop-color:var(--armHi)"/><stop offset="1" style="stop-color:var(--armLo)"/></linearGradient></defs><g class="a"><path d="M293 29 286 134Q285 149 272 158L204 184" fill="none" stroke="url(#${id})" stroke-width="7" stroke-linecap="round"/><rect x="191" y="173" width="14" height="30" rx="5" fill="url(#${id})" transform="rotate(67 198 188)"/><circle cx="293" cy="29" r="8" style="fill:var(--armHi)"/></g></svg></div>`;
 }
 
+/* ---------- скачивание ---------- */
+const DL = new Map(); let readyFile = null;
+const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const fileName = (x, ext) => ([x.artist, x.title].filter(Boolean).join(' - ') + (x.range && ext === 'wav' ? ' ' + fmt(x.off).replace(':', '-').replace(',', '.') : '')).replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120) + '.' + ext;
+function dlUI(id) {
+  const d = DL.get(id);
+  for (const [i, e] of els) if (Q.list[i]?.id === id) { const b = $('.dl', e); b.classList.toggle('busy', !!d); b.style.setProperty('--p', (d?.p || 0) / 100); $('span', b).textContent = d ? d.p + '%' : t('dl'); }
+}
+async function download(x, part) {
+  if (DL.has(x.id)) return;
+  const d = { p: 0, ctl: new AbortController() }; DL.set(x.id, d); dlUI(x.id);
+  try {
+    let blob;
+    if (part) { await prep(x); blob = await (await fetch(srcOf(x))).blob(); }
+    else {
+      const r = await fetch(x.url, { signal: d.ctl.signal }); if (!r.ok) throw new Error('http ' + r.status);
+      const all = +r.headers.get('content-length') || x.size || 0, rd = r.body.getReader(), ch = []; let n = 0;
+      for (;;) { const { done, value } = await rd.read(); if (done) break; ch.push(value); n += value.length; const p = all ? Math.min(99, Math.floor(n / all * 100)) : 0; if (p !== d.p) { d.p = p; dlUI(x.id); } }
+      if (!n || (r.headers.get('content-length') && n < all)) throw new Error('short'); blob = new Blob(ch, { type: 'audio/mpeg' });
+    }
+    await giveFile(new File([blob], fileName(x, part ? 'wav' : 'mp3'), { type: part ? 'audio/wav' : 'audio/mpeg' }));
+  } catch (e) { UI.toast(t(e.name === 'AbortError' ? 'dl_stop' : 'dl_err')); }
+  DL.delete(x.id); dlUI(x.id);
+}
+async function giveFile(f) {
+  // iPhone сохраняет файлы через «Поделиться», и только сразу после касания
+  if (IOS && navigator.canShare?.({ files: [f] })) {
+    try { await navigator.share({ files: [f] }); return; } catch (e) { if (e.name === 'AbortError') return; }
+    readyFile = f; openSheet(`<h2>${t('dl_ready')}</h2><p>${esc(f.name)}</p><button class="btn" data-act="dlsave">${ic('down', 18)}${t('dl_save')}</button>`); sheet.dataset.k = 'dl'; return;
+  }
+  const a = document.createElement('a'), u = URL.createObjectURL(f); a.href = u; a.download = f.name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); UI.toast(t('dl_ok'));
+}
+
 /* ---------- лента ---------- */
 const feed = $('#feed'), page = $('#page'), nav = $('#nav'), sheet = $('#sheet'), scrim = $('#scrim');
 const els = new Map(); let waiting = false, spin = null, rate = 0, want = 0;
@@ -69,7 +103,7 @@ function card(x) {
   const a = S.an[x.id], on = inCrates(x.id).length;
   return `<div class="fit" data-act="toggle" role="button" aria-label="Play / Pause">${deck(x)}</div><h1 class="${x.title.length > 34 ? 'long' : ''}">${esc(x.title)}</h1><p class="by">${esc([x.artist || t(x.part ? 's_rd' : 'unknown'), x.year, x.off ? t('at') + ' ' + fmt(x.off) : ''].filter(Boolean).join(' · '))}</p>
 <div class="panel"><div class="row"><span class="tag bpm">${tagA(x, a)}</span><span class="tag g key"${keyName(a) ? '' : ' hidden'}>${keyName(a)}</span><span class="r time">0:00 / ${fmt(x.len)}</span></div><div class="wave${a?.w ? '' : ' wait'}">${Array.from({ length: 50 }, (_, i) => `<i style="--n:${i};--h:${a?.w ? Math.max(.08, a.w[i] / 100) : .1}"></i>`).join('')}</div></div>
-<div class="acts"><button class="act like${on ? ' on' : ''}" data-act="like">${ic('heart')}<span>${t(on ? 'saved' : 'save')}</span></button><button class="act" data-act="open" data-arg="clip">${ic('cut')}<span>${t('clip')}</span></button><button class="act" data-act="open" data-arg="tempo">${ic('metro')}<span>${t('tempo')}</span></button></div>`;
+<div class="acts"><button class="act like${on ? ' on' : ''}" data-act="like">${ic('heart')}<span>${t(on ? 'saved' : 'save')}</span></button><button class="act" data-act="open" data-arg="clip">${ic('cut')}<span>${t('clip')}</span></button><button class="act" data-act="open" data-arg="tempo">${ic('metro')}<span>${t('tempo')}</span></button><button class="act dl${DL.has(x.id) ? ' busy' : ''}" data-act="dl">${ic('down')}<span>${DL.has(x.id) ? DL.get(x.id).p + '%' : t('dl')}</span></button></div>`;
 }
 // карточки двигаем напрямую, без CSS-переменных на ленте: иначе браузер пересчитывает стили всего содержимого
 let FH = 0, slideEnd = 0, lateT = 0;
@@ -462,6 +496,13 @@ const A = {
   kmode(a) { D.mode = ['any', 'major', 'minor'][a]; reseg(a); }, note(a) { D.k = D.k === +a ? -1 : +a; refresh(); }, kmatch() { D.match = !D.match; flip('kmatch', D.match, true); }, kclear() { D.k = -1; D.mode = 'any'; refresh(); },
   share() { const x = cur(); if (x) shareIt({ title: x.title, text: x.title + ' — ' + by(x), url: pageUrl(x) }); },
   like(a, b) { const id = cur().id; if (!inCrates(id).length) { quickSave(id); heartUI(id); burst(b); setTimeout(() => saveSheet(id), 330); } else saveSheet(id); },
+  dl() {
+    const x = cur(); if (!x) return; if (DL.has(x.id)) return DL.get(x.id).ctl.abort(); if (!x.range) return void download(x);
+    const mb = x.size ? ', ' + Math.max(1, Math.round(x.size / 1048576)) + ' ' + t('mb') : '';
+    openSheet(`<h2>${t('dl_t')}</h2>${item('cut', t('dl_part'), 'WAV, ' + fmt(x.len), 'dlgo', 'part')}${item('disc', t('dl_full'), 'MP3' + (x.full ? ', ' + fmt(x.full) : '') + mb, 'dlgo', 'full')}`); sheet.dataset.k = 'dl';
+  },
+  dlgo(a) { closeSheet(); if (cur()) download(cur(), a === 'part'); },
+  async dlsave() { try { await navigator.share({ files: [readyFile] }); readyFile = null; closeSheet(); } catch (e) { if (e.name !== 'AbortError') UI.toast(t('dl_err')); } },
   hlike(id, b) { if (inCrates(id).length) return saveSheet(id); const c = quickSave(id); b.classList.add('on'); burst(b); heartUI(id); UI.toast(t('savedto') + ' ' + c.n); },
   pick(a, b) { const c = cr(a), id = sheet.dataset.id, i = c.t.indexOf(id); if (i < 0) { c.t.unshift(id); S.lastC = c.id; } else c.t.splice(i, 1); $('.ra', b).classList.toggle('on', i < 0); $('small', b).textContent = pl(c.t.length, 'track'); heartUI(id); save(); if (pg) refresh(); },
   newfromsheet() { const id = sheet.dataset.id; closeSheet(); open_('newcrate'); pg.add = id; },
